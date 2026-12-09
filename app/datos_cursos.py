@@ -18,6 +18,18 @@ de un hueco medido: el ULTRAGENTE de Carrera solo encontraba UN paso gratuito
 para el rol de GRC, porque el catalogo no tenia nada gratis de ISO 27001, de
 SOC practico ni de seguridad de IA.
 
+Ampliado otra vez el 9-dic-2026 (noche) con 4 entradas para el ULTRAGENTE del
+10%: EF SET (certificado de ingles gratis), CyberDefenders y Blue Team Labs
+Online (laboratorios SOC gratis) y Networking Basics de Cisco.
+
+Tres campos que no son del curso sino de COMO se usa:
+  practicas      las practicas del 10% (`ultragentes/conocimiento.PRACTICAS_10`)
+                 donde este recurso sirve de "donde": los habitos que reserva el
+                 plan de Carrera lo citan con su URL.
+  roles          si solo sirve a ciertos roles (claves de ROLES); sin el, a todos.
+  solo_certifica certifica lo que ya sabes y no ensena (EF SET): el plan de
+                 estudio no lo cuenta como curso.
+
 Cambios del mundo que este catalogo ya refleja (comprobados el 9-dic-2026):
   - ISC2 Certified in Cybersecurity (CC): el programa "One Million" con curso
     y examen GRATIS cerro inscripciones nuevas el 20 de mayo de 2026.
@@ -289,6 +301,7 @@ CATALOGO = [
     },
     {
         "nombre": "TryHackMe — plan gratuito",
+        "practicas": ["practicar"],
         "nivel": "entry",
         "institucion": "TryHackMe",
         "url": "https://tryhackme.com/",
@@ -316,6 +329,7 @@ CATALOGO = [
     },
     {
         "nombre": "OWASP Juice Shop",
+        "practicas": ["practicar", "hallazgos"], "roles": ["pentest"],
         "nivel": "medium",
         "institucion": "OWASP Foundation",
         "url": "https://owasp.org/www-project-juice-shop/",
@@ -346,6 +360,7 @@ CATALOGO = [
     # -----------------------------------------------------------------------
     {
         "nombre": "LetsDefend — SOC Fundamentals y Phishing Email Analysis",
+        "practicas": ["practicar"], "roles": ["soc"],
         "nivel": "entry",
         "institucion": "LetsDefend (en proceso de adquisicion por Hack The Box)",
         "url": "https://letsdefend.io/",
@@ -392,6 +407,7 @@ CATALOGO = [
     },
     {
         "nombre": "Web Security Academy",
+        "practicas": ["practicar", "hallazgos"], "roles": ["pentest"],
         "nivel": "medium",
         "institucion": "PortSwigger",
         "url": "https://portswigger.net/web-security",
@@ -408,6 +424,7 @@ CATALOGO = [
     },
     {
         "nombre": "OverTheWire: Bandit",
+        "practicas": ["practicar"],
         "nivel": "entry",
         "nivel_fuente": "la pagina dice 'aimed at absolute beginners'",
         "institucion": "OverTheWire",
@@ -423,6 +440,7 @@ CATALOGO = [
     },
     {
         "nombre": "CyLab Security Academy (antes picoCTF)",
+        "practicas": ["competir", "practicar"],
         "nivel": "entry",
         "institucion": "Carnegie Mellon University",
         "url": "https://cylabacademy.org",
@@ -503,6 +521,7 @@ CATALOGO = [
     },
     {
         "nombre": "Agent Breaker (antes Gandalf)",
+        "practicas": ["practicar", "hallazgos"], "roles": ["ia_seguridad"],
         "nivel": "medium",
         "institucion": "Lakera",
         "url": "https://play.lakera.ai/agent-breaker",
@@ -543,6 +562,90 @@ CATALOGO = [
                        "transformers, ajuste fino y modelos de razonamiento.",
         "por_que": "Base tecnica de IA para entender lo que luego se ataca o se "
                    "defiende en seguridad de IA.",
+        "comprobado": "2026-12-09",
+    },
+    # ------------------------------------------------------------------
+    # Ampliado el 9-dic-2026 (noche) para el ULTRAGENTE del 10%: cada habito
+    # que te reserva el plan necesita un DONDE gratis. Cada pagina se abrio
+    # con una peticion real ese dia; lo que dice entre comillas es literal.
+    # ------------------------------------------------------------------
+    {
+        "nombre": "EF SET — examen de ingles con certificado",
+        "practicas": ["ingles"],
+        # Certifica lo que ya sabes; no ensena. El plan de estudio de Carrera
+        # no lo cuenta como curso (ver `carrera.candidatos`).
+        "solo_certifica": True,
+        "nivel": "entry",
+        "institucion": "EF Education First",
+        "url": "https://www.efset.org/",
+        "area": "general", "modalidad": "linea", "gratis": "total",
+        "credencial": "EF SET Certificate con tu nivel del MCER (A1-C2) y una URL "
+                      "personal para LinkedIn",
+        "convocatoria": "permanente",
+        "duracion": "1 hora: 50 minutos (lectura y comprension auditiva) o 90 "
+                    "(las cuatro habilidades)",
+        "idioma": "ingles",
+        "descripcion": "Examen estandarizado de ingles calibrado al MCER (CEFR). El de "
+                       "50 minutos mide lectura y comprension auditiva; el de 90, las "
+                       "cuatro habilidades. Los dos dan un certificado personal con URL. "
+                       "La pagina: 'Like all our tests, this one is 100% free'.",
+        "por_que": "El ingles lo pide el 28% de tus vacantes y el 41% de los puestos de "
+                   "arriba (medido el 9-dic-2026). Declararlo no cuenta: el certificado "
+                   "con URL es la prueba que tiene el 10%.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "CyberDefenders — laboratorios Blue Team (plan Free)",
+        "practicas": ["practicar"], "roles": ["soc"],
+        "nivel": "medium",
+        "institucion": "CyberDefenders",
+        "url": "https://cyberdefenders.org/blueteam-ctf-challenges/",
+        "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
+        "costo_examen": "su certificacion CCD cuesta 600 USD; no hace falta para practicar",
+        "credencial": "",
+        "convocatoria": "permanente", "duracion": "a tu ritmo", "idioma": "ingles",
+        "descripcion": "Laboratorios Blue Team con escenarios reales de incidente para "
+                       "analistas SOC. Plan individual 'Free forever', 0 USD y 'No credit "
+                       "card required': un conjunto limitado de laboratorios y 10 horas de "
+                       "laboratorio al mes. El Pro cuesta 25 USD al mes.",
+        "por_que": "Cada laboratorio resuelto es un writeup posible y una respuesta para "
+                   "la entrevista de SOC: practica que se puede ensenar.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "Blue Team Labs Online — retos gratuitos",
+        "practicas": ["practicar"], "roles": ["soc"],
+        "nivel": "medium",
+        "institucion": "Blue Team Labs Online",
+        "url": "https://blueteamlabs.online/",
+        "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
+        "credencial": "",
+        "convocatoria": "permanente", "duracion": "a tu ritmo", "idioma": "ingles",
+        "descripcion": "Retos de respuesta a incidentes, forense digital, operaciones de "
+                       "seguridad e ingenieria inversa: volcados de memoria, correos de "
+                       "phishing, capturas de trafico y registros. La pagina: 'Free players "
+                       "currently have access to all of our security challenges'; los "
+                       "laboratorios de investigacion son de pago.",
+        "por_que": "Clasificacion global y por pais, insignias y rangos: un perfil publico "
+                   "que demuestra practica constante, que es lo que hace el 10%.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "Networking Basics",
+        "nivel": "entry",
+        "institucion": "Cisco Networking Academy",
+        "url": "https://www.netacad.com/courses/networking-basics",
+        "area": "redes", "modalidad": "linea", "gratis": "total",
+        "credencial": "",
+        "convocatoria": "permanente",
+        "duracion": "no consta: la pagina carga el temario con JavaScript",
+        "idioma": "ingles",
+        "descripcion": "Curso gratuito de fundamentos de redes de Cisco Networking Academy "
+                       "('Free online course to learn about Networking Basics'). El "
+                       "temario, las horas y la insignia no se pudieron leer sin navegador: "
+                       "comprobarlos al inscribirse.",
+        "por_que": "Redes es la base para leer trafico y alertas en un SOC, y es el paso "
+                   "previo a 'Network Defense', que ya esta en el catalogo.",
         "comprobado": "2026-12-09",
     },
 ]

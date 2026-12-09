@@ -34,13 +34,16 @@ import almacen                                                       # noqa: E40
 # La base temporal ANTES de que nada la abra: el agente registra fotos.
 almacen.BD = Path(tempfile.mkdtemp()) / "prueba_elite.db"
 
+import cursos                                                        # noqa: E402
 import perfil                                                        # noqa: E402
 import ultra                                                         # noqa: E402
 import ultragentes                                                   # noqa: E402
+from datos_cursos import CATALOGO                                    # noqa: E402
 from ultragentes import interprete                                   # noqa: E402
 from ultragentes import practicas as pr                              # noqa: E402
 from ultragentes.base import Informe                                 # noqa: E402
-from ultragentes.carrera import UltragenteCarrera                    # noqa: E402
+from ultragentes.carrera import (UltragenteCarrera, _horas_de,       # noqa: E402
+                                 _solo_certifica, candidatos)
 from ultragentes.conocimiento import (FUENTES_10, NO_SON_CERTIFICACION,  # noqa: E402
                                       PICO_POR_ROL, PRACTICAS_10, ROLES)
 from ultragentes.elite import (UltragenteElite, como_vas, con_el_nivel,  # noqa: E402
@@ -245,6 +248,96 @@ caso("una meta que no existe se trata como el 10%",
      pr.habitos(ev0, "soc", "top", 8), pr.habitos(ev0, "soc", "10%", 8))
 
 # ---------------------------------------------------------------------------
+# DONDE PRACTICAR SIN PAGAR: el catalogo de cursos conectado a los habitos
+# ---------------------------------------------------------------------------
+# Un habito sin lugar donde hacerlo es un buen proposito. Cada practica del 10%
+# apunta a recursos REALES del catalogo (comprobados con su fecha), primero los
+# de tu rol, y nunca a una beca: no es gratis hasta que te la aprueban.
+cat = {c["nombre"]: c for c in CATALOGO}
+etiquetados = [c for c in CATALOGO if c.get("practicas")]
+caso("el catalogo trae recursos etiquetados por practica (al menos 10)",
+     len(etiquetados) >= 10, True)
+caso("CONTROL: toda etiqueta 'practicas' es una practica del 10% que existe",
+     sorted({p for c in etiquetados for p in c["practicas"]} - set(PRACTICAS_10)), [])
+caso("CONTROL: todo 'roles' del catalogo es un rol que existe",
+     sorted({r for c in CATALOGO for r in (c.get("roles") or ())} - set(ROLES)), [])
+caso("CONTROL: lo que solo certifica lleva su practica (si no, no saldria en ningun lado)",
+     [c["nombre"] for c in CATALOGO if c.get("solo_certifica") and not c.get("practicas")], [])
+
+r_soc = pr.recursos("practicar", "soc")
+caso("practicar en SOC: tres sitios, y los de SOC antes que los generales",
+     [bool(cat[r["nombre"]].get("roles")) for r in r_soc], [True, True, True])
+caso("...entre ellos LetsDefend, el que ya nombra el primer paso",
+     any(r["nombre"].startswith("LetsDefend") for r in r_soc), True)
+caso("...lo de entrada antes que lo de nivel medio",
+     [r["nivel"] for r in r_soc], sorted((r["nivel"] for r in r_soc), key=pr._NIVELES.index))
+caso("...y cada uno con su URL y la fecha en que se comprobo",
+     all(r["url"].startswith("https://") and r["comprobado"] for r in r_soc), True)
+r_pen = pr.recursos("practicar", "pentest", limite=20)
+caso("CONTROL: a quien va a pentest no le salen los labs de otro rol (SOC)",
+     [r["nombre"] for r in r_pen
+      if cat[r["nombre"]].get("roles") and "pentest" not in cat[r["nombre"]]["roles"]], [])
+caso("...y si la Web Security Academy de PortSwigger",
+     any(r["nombre"].startswith("Web Security Academy") for r in r_pen), True)
+caso("sin rol, solo lo general",
+     any(cat[r["nombre"]].get("roles") for r in pr.recursos("practicar", None, limite=20)),
+     False)
+ing = pr.recursos("ingles", "soc")
+caso("para demostrar el ingles: el EF SET, gratis",
+     [(r["nombre"].split(" — ")[0], r["coste"]) for r in ing], [("EF SET", "gratis")])
+caso("una practica sin recursos en el catalogo devuelve lista vacia, no inventa",
+     pr.recursos("escribir", "soc"), [])
+pago = [r for r in pr.recursos("practicar", "grc", limite=20) if r["gratis"] != "total"]
+caso("lo que cobra el certificado dice que practicar es gratis",
+     bool(pago) and all(r["coste"].startswith("practicar es gratis; ") for r in pago), True)
+
+beca = {"nombre": "Beca de laboratorios (prueba)", "institucion": "X", "url": "https://x.mx",
+        "gratis": "beca", "practicas": ["practicar"], "nivel": "entry"}
+CATALOGO.append(beca)
+try:
+    caso("CONTROL: una beca no sale como 'sin pagar' (no es gratis hasta que te la aprueban)",
+         any(r["nombre"] == beca["nombre"] for r in pr.recursos("practicar", None, limite=50)),
+         False)
+finally:
+    CATALOGO.remove(beca)
+
+# Lo que descartaste en Formacion no vuelve por la puerta de atras.
+letsdefend = next(c for c in CATALOGO if c["nombre"].startswith("LetsDefend"))
+with almacen.conexion() as bd:
+    bd.execute("INSERT INTO cursos (id, nombre, institucion, descartado_motivo) VALUES (?,?,?,?)",
+               (cursos.identificador(letsdefend["nombre"], letsdefend.get("institucion", "")),
+                letsdefend["nombre"], letsdefend.get("institucion"), "no me sirve"))
+try:
+    sin_ld = pr.recursos("practicar", "soc")
+    caso("CONTROL: lo que descartaste en Formacion no vuelve como recurso",
+         any(r["nombre"] == letsdefend["nombre"] for r in sin_ld), False)
+    caso("...y su lugar lo ocupa el siguiente", len(sin_ld), 3)
+finally:
+    with almacen.conexion() as bd:
+        bd.execute("DELETE FROM cursos")
+caso("CONTROL: lo que no esta en la base no cuenta como descartado",
+     any(r["nombre"] == letsdefend["nombre"] for r in pr.recursos("practicar", "soc")), True)
+
+caso("donde_texto: sin recursos, un guion (no una celda vacia)", pr.donde_texto([]), "-")
+caso("donde_texto: nombre corto, si es gratis y su nivel",
+     pr.donde_texto(ing), "EF SET (gratis, entry)")
+caso("cada habito lleva donde practicarlo", all("recursos" in h for h in h10), True)
+caso("...y el de practicar en SOC empieza por un sitio de SOC",
+     bool(h10[0]["recursos"])
+     and "soc" in (cat[h10[0]["recursos"][0]["nombre"]].get("roles") or ()), True)
+
+# El EF SET certifica, no ensena: al plan de estudio no entra como curso.
+ef = next(c for c in CATALOGO if c["nombre"].startswith("EF SET"))
+caso("el EF SET dura una hora, no las 20 que se suponen sin dato", _horas_de(ef["duracion"]),
+     1.0)
+caso("CONTROL: el EF SET no entra al plan de estudio como curso de ingles",
+     [c["nombre"] for c in candidatos(set(), 0)[0] if "EF SET" in c["nombre"]], [])
+caso("...ni desde su fila de la base, que no guarda la marca",
+     _solo_certifica({"nombre": ef["nombre"]}), True)
+caso("CONTROL: un curso normal no se toma por examen",
+     _solo_certifica({"nombre": letsdefend["nombre"]}), False)
+
+# ---------------------------------------------------------------------------
 # LO QUE PIDEN LOS ANUNCIOS (medido)
 # ---------------------------------------------------------------------------
 entrada = ([vacante("Analista SOC Jr", "hands-on con SIEM") for _ in range(3)]
@@ -320,6 +413,17 @@ try:
     caso("y reservan los mismos habitos",
          [h["practica"] for h in sin.datos["habitos"]],
          [h["practica"] for h in car10.datos["habitos"]])
+    rec_sin = " ".join(sin.recomendaciones)
+    caso("el agente del 10% dice donde empezar sin pagar, con su URL",
+         bool(re.search(r"Donde, sin pagar: .+? \(https://\S+?\)", rec_sin)), True)
+    caso("...y Carrera, lo mismo en su recomendacion del habito",
+         any(re.search(r"Donde, sin pagar: .+? \(https://\S+?\)", r)
+             for r in car10.recomendaciones), True)
+    caso("las dos tablas de habitos tienen la columna de donde, sin pagar",
+         ("| Donde, sin pagar |" in sin.a_markdown(),
+          "| Donde, sin pagar |" in car10.a_markdown()), (True, True))
+    caso("sin el ingles demostrado, propone el EF SET (una hora, gratis)",
+         "EF SET (https://www.efset.org/" in rec_sin, True)
 
     con = UltragenteElite().ejecutar(vacantes=vacs, pruebas=DIEZ_SOC, hoy=HOY)
     md = con.a_markdown()
@@ -332,6 +436,8 @@ try:
     caso("dice que es una rubrica y no un percentil medido",
          any("RUBRICA" in x for x in con.advertencias), True)
     caso("las fuentes salen con su URL y su fecha", "comprobado 2026-12-09" in md, True)
+    caso("CONTROL: con el ingles ya demostrado no vuelve a proponer el EF SET",
+         any("EF SET" in r for r in con.recomendaciones), False)
 
     # La trayectoria: dos fotos, un mes de distancia.
     UltragenteElite().ejecutar(vacantes=vacs, pruebas=DIEZ_SOC[:2],

@@ -367,9 +367,10 @@ class UltragenteElite(Ultragente):
                 f"Tu meta es '{meta}' (PLAN_CARRERA['meta']): de tus "
                 f"{car['horas_semana']:g} h/semana, {horas_habitos:g} van a estos "
                 "habitos y el resto al plan de estudio (`python app/ultra.py carrera`).",
-                ["Habito", "h/semana", "Hoy", "Hacia", "Primer paso"],
+                ["Habito", "h/semana", "Hoy", "Hacia", "Primer paso", "Donde, sin pagar"],
                 [[h["nombre"], f"{h['horas_semana']:g}", h["hoy"], h["hacia"],
-                  _primer_paso(h["practica"], rol)] for h in habitos])
+                  _primer_paso(h["practica"], rol), pr.donde_texto(h["recursos"])]
+                 for h in habitos])
         elif meta == "promedio":
             inf.seccion(
                 "Lo que el plan de Carrera te reserva para llegar",
@@ -403,10 +404,24 @@ class UltragenteElite(Ultragente):
         if res["faltan"]:
             g = res["faltan"][0]
             reservado = next((h for h in habitos if h["practica"] == g), None)
+            donde = pr.recursos(g, rol, limite=1)
             inf.recomendaciones.append(
                 f"Esta semana, {nombres[g].lower()}: {_primer_paso(g, rol)}."
+                + (f" Donde, sin pagar: {donde[0]['nombre'].split(' — ')[0]} "
+                   f"({donde[0]['url']})." if donde else "")
                 + (f" El plan de Carrera ya te reserva {reservado['horas_semana']:g} "
                    "h/semana para esto." if reservado else ""))
+        # La ganancia mas barata de todas: una hora, una vez. Si tu ingles es el
+        # que declaras, el EF SET lo convierte en prueba; si no lo es, te lo dice
+        # antes que un reclutador.
+        if ev["ingles"]["escalon"] == "90%":
+            ef = pr.recursos("ingles", rol, limite=1)
+            if ef:
+                inf.recomendaciones.append(
+                    f"Una sola vez, una hora: {ef[0]['nombre'].split(' — ')[0]} "
+                    f"({ef[0]['url']}, gratis). Si tu ingles es el que declaras, sales con "
+                    "un certificado con URL: anotalo en PRACTICAS como ('ingles', 'b2' o "
+                    "'c1', fecha, url) y esa practica sube al 10% hoy mismo.")
         if not [p for p in validas if p.origen == "PRACTICAS"]:
             inf.recomendaciones.append(
                 "Anota tus pruebas en PRACTICAS de app/perfil.py: (practica, tipo, "

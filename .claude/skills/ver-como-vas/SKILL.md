@@ -77,7 +77,10 @@ En español, de tú y directo, con esta forma:
    su primer paso.
 4. **Tu pico para el 1%:** una práctica, no todas.
 5. **Esta semana:** de 1 a 3 acciones con horas. Salen del primer paso del plan de
-   Carrera y del hábito que el plan reserva.
+   Carrera y del hábito que el plan reserva. Cada hábito trae **dónde hacerlo sin
+   pagar** (columna "Donde, sin pagar" y la URL en la recomendación), sacado del
+   catálogo comprobado: nómbralo con su URL tal cual sale del informe. No
+   propongas una plataforma de pago ni una que el informe no nombre.
 
 Reglas que no se negocian:
 

@@ -60,10 +60,13 @@ candidaturas.
 - Cursos y becas gratuitos (`app/cursos.py`, `app/fuentes_cursos.py`,
   `app/formacion.py`) puntuados contra lo que piden las vacantes de tu base, no
   por prestigio de marca.
-- Catálogo comprobado a mano (`app/datos_cursos.py`, 33 entradas, cada URL
+- Catálogo comprobado a mano (`app/datos_cursos.py`, 37 entradas, cada URL
   abierta con una petición real y fechada) y **clasificado por nivel**:
   `entry` (sin requisitos), `medium` (pide bases del área) y `advanced`. El
   panel filtra por nivel.
+- Cada recurso dice también **para qué práctica del 10% sirve** (`practicas`:
+  laboratorios, CTF, inglés…) y, si es de un rol, de cuál (`roles`). Así los
+  hábitos del 10% llegan con un lugar donde hacerlos gratis (ver abajo).
 
 **ULTRAGENTES — agentes ultra especializados** (`app/ultragentes/`)
 
@@ -103,6 +106,14 @@ normal (la ley de Sturgeon), y saber qué hace ese 10%. Lo hace así:
   10% que te faltan. Con `"1%"`, reserva hasta dos quintos y empieza por tu
   **pico**: el 1% no es 1% en todo, es 10% en lo que define tu rol y un pico en
   una práctica.
+- **Dónde, sin pagar.** Cada hábito que te falta trae hasta tres lugares del
+  catálogo para hacerlo gratis, primero los de tu rol: para practicar SOC,
+  LetsDefend, Blue Team Labs Online y CyberDefenders; para pentest, Juice Shop
+  y la Web Security Academy. Las becas no entran (no son gratis hasta que te
+  las aprueban) y lo que descartaste en Formación no vuelve. Si declaras inglés
+  sin certificado, propone una sola cosa: el **EF SET**, gratis y de una hora.
+  El EF SET certifica, no enseña, así que no entra al plan de estudio como
+  curso.
 - **"¿Voy bien?":** `python app/ultra.py elite --registrar` guarda una foto al
   día. Desde la segunda, el agente compara contra tu punto de partida y contra
   el ritmo que prometía el plan.
@@ -397,7 +408,8 @@ python app/test_formacion.py   # elegibilidad de cursos y ciclo de inscripcion (
 python app/test_ultragentes.py # estadistica, vocabulario y planificador de los
                                # ULTRAGENTES, con vacantes sinteticas
 python app/test_elite.py       # el ULTRAGENTE del 10%: regla de prueba, escalones,
-                               # habitos que reserva Carrera, trayectoria y skill
+                               # habitos que reserva Carrera, donde hacerlos gratis,
+                               # trayectoria y skill
 python app/test_interprete.py  # la lectura de Claude SIN llamar a la API:
                                # peticion, comprobacion de citas y cifras,
                                # respuestas declinadas/cortadas, doble clic

@@ -77,6 +77,15 @@ def _cursos_disponibles() -> list[dict]:
     return lista
 
 
+def _solo_certifica(cu: dict) -> bool:
+    """¿Es un examen que no ensena? La marca vive en el catalogo escrito a mano;
+    las filas de la base no la guardan, asi que se busca por nombre."""
+    if cu.get("solo_certifica"):
+        return True
+    from datos_cursos import CATALOGO
+    return any(c.get("solo_certifica") and c["nombre"] == cu.get("nombre") for c in CATALOGO)
+
+
 def candidatos(tienes_certs: set[str], presupuesto: float) -> tuple[list[dict], list[str]]:
     """Lo que el plan puede elegir, y lo que se quedo fuera por precio sin confirmar."""
     salida, sin_precio = [], []
@@ -104,6 +113,11 @@ def candidatos(tienes_certs: set[str], presupuesto: float) -> tuple[list[dict], 
         if (cu.get("gratis") or "") not in ("total", "examen-pago"):
             continue
         if (cu.get("convocatoria") or "") == "cerrada" or cu.get("elegible") == 0:
+            continue
+        # Un examen que certifica lo que ya sabes (EF SET) no ensena: contarlo
+        # como curso de ingles de una hora haria que el plan "te ensenara" un
+        # idioma en sesenta minutos. Va como recurso del habito, no aqui.
+        if _solo_certifica(cu):
             continue
         texto = normalizar(" ".join(str(cu.get(k) or "") for k in
                                     ("nombre", "descripcion", "credencial")))
@@ -456,10 +470,11 @@ class UltragenteCarrera(Ultragente):
                 "elite`):")
             inf.seccion(
                 f"Hacia {nombre_meta}: habitos que el plan reserva", texto_meta,
-                ["Habito", "h/semana", "Hoy", "Hacia", "El 10% (o el 1%)", "Primer paso"],
+                ["Habito", "h/semana", "Hoy", "Hacia", "El 10% (o el 1%)", "Primer paso",
+                 "Donde, sin pagar"],
                 [[h["nombre"] + (" (tu pico)" if h["es_pico"] and meta == "1%" else ""),
                   f"{h['horas_semana']:g}", h["hoy"], h["hacia"], h["meta_texto"],
-                  h["primer_paso"]] for h in habitos])
+                  h["primer_paso"], pr.donde_texto(h["recursos"])] for h in habitos])
         elif meta != "promedio":
             inf.seccion(
                 f"Hacia {nombre_meta}",
@@ -502,10 +517,13 @@ class UltragenteCarrera(Ultragente):
                 + f". Es el paso que mas mercado te abre por hora ({p1['horas']:.0f} h).")
         if habitos:
             h1 = habitos[0]
+            donde = h1["recursos"][0] if h1["recursos"] else None
             inf.recomendaciones.append(
                 f"Desde esta semana, {h1['horas_semana']:g} h/semana para "
-                f"{h1['nombre'].lower()}: {h1['primer_paso']}. Cada prueba (con su URL) "
-                "va a PRACTICAS en app/perfil.py.")
+                f"{h1['nombre'].lower()}: {h1['primer_paso']}."
+                + (f" Donde, sin pagar: {donde['nombre'].split(' — ')[0]} ({donde['url']})."
+                   if donde else "")
+                + " Cada prueba (con su URL) va a PRACTICAS en app/perfil.py.")
         inf.recomendaciones.append(
             "Al terminar cada paso, anadelo a COMPETENCIAS o CERTIFICACIONES en "
             "app/perfil.py y vuelve a llamar a este agente: el plan se recalcula "

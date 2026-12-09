@@ -244,6 +244,76 @@ def elegir_pico(ev: dict, rol: str) -> str:
     return max(candidatas, key=lambda p: (avance(p), -candidatas.index(p)))
 
 
+# ------------------------------------------------------------------ recursos --
+# DONDE se hace cada habito gratis: las entradas del catalogo de cursos
+# (`datos_cursos.CATALOGO`) que declaran `practicas`. Sin esto el habito decia
+# "haz laboratorios" y el usuario tenia que salir a buscar donde; ahora cita
+# el sitio, su nivel, lo que cuesta y la URL comprobada.
+_NIVELES = ("entry", "medium", "advanced")
+
+
+def _descartados() -> set[str]:
+    """Ids que el usuario descarto o que la verificacion dio por cerrados.
+
+    Lo que no esta en la base (catalogo sin cargar, o una entrada nueva) NO
+    cuenta como descartado: no estar cargado no es haber dicho que no.
+    """
+    try:
+        from almacen import conexion
+        with conexion() as con:
+            return {f[0] for f in con.execute(
+                "SELECT id FROM cursos WHERE descartado_motivo IS NOT NULL "
+                "OR ver_estado = 'cerrada' OR convocatoria = 'cerrada' "
+                "OR (estado_revision IS NOT NULL AND estado_revision != 'aceptado')")}
+    except Exception:          # sin base, o sin tabla: se usa el catalogo entero
+        return set()
+
+
+def recursos(practica: str, rol: str | None = None, limite: int = 3) -> list[dict]:
+    """Donde practicar esto SIN PAGAR, primero lo especifico de tu rol.
+
+    Orden: lo de tu rol antes que lo general; lo gratis del todo antes que lo
+    que tiene examen o certificado de pago (para practicar no hace falta); y lo
+    de entrada antes que lo de nivel medio. Las becas no entran: no son gratis
+    hasta que te las aprueban.
+    """
+    import cursos
+    from datos_cursos import CATALOGO
+
+    fuera = _descartados()
+    elegidos = []
+    for c in CATALOGO:
+        if practica not in (c.get("practicas") or ()):
+            continue
+        if c.get("roles") and rol not in c["roles"]:
+            continue
+        if (c.get("gratis") or "") not in ("total", "examen-pago"):
+            continue
+        if cursos.identificador(c["nombre"], c.get("institucion", "")) in fuera:
+            continue
+        elegidos.append(c)
+    nivel = {n: i for i, n in enumerate(_NIVELES)}
+    elegidos.sort(key=lambda c: (not c.get("roles"), c.get("gratis") != "total",
+                                 nivel.get(c.get("nivel") or "entry", 0), c["nombre"]))
+    return [{"nombre": c["nombre"], "institucion": c.get("institucion") or "",
+             "url": c.get("url") or "", "nivel": c.get("nivel") or "entry",
+             "gratis": c.get("gratis"),
+             "coste": ("gratis" if c.get("gratis") == "total"
+                       else "practicar es gratis; " + (c.get("costo_examen")
+                                                       or "el certificado se paga")),
+             "comprobado": c.get("comprobado") or ""}
+            for c in elegidos[:limite]]
+
+
+def donde_texto(lista: list[dict], cuantos: int = 3) -> str:
+    """'LetsDefend (gratis, entry) · CyberDefenders (gratis, medium)' para una tabla."""
+    if not lista:
+        return "-"
+    return " · ".join(f"{r['nombre'].split(' — ')[0]} "
+                      f"({'gratis' if r['gratis'] == 'total' else 'practica gratis'}, "
+                      f"{r['nivel']})" for r in lista[:cuantos])
+
+
 def habitos(ev: dict, rol: str, meta: str, horas_semana: float) -> tuple[list[dict], float]:
     """Los habitos del 10% que te faltan, en orden, dentro de la reserva.
 
@@ -282,6 +352,6 @@ def habitos(ev: dict, rol: str, meta: str, horas_semana: float) -> tuple[list[di
                        "hoy": esc, "hacia": hacia,
                        "meta_texto": conf["hace_el_1"] if hacia == "1%" else conf["hace_el_10"],
                        "primer_paso": conf["primer_paso"], "es_pico": clave == pico,
-                       "del_rol": clave in del_rol})
+                       "del_rol": clave in del_rol, "recursos": recursos(clave, rol)})
         usadas += h
     return salida, usadas

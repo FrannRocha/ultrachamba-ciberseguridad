@@ -599,6 +599,16 @@ function Negritas({t}){
   return partes.map((p, i) => i % 2 ? html`<b key=${i}>${p}</b>` : p);
 }
 
+// Las recomendaciones traen la URL de donde hacerlo ("Donde, sin pagar:
+// LetsDefend (https://letsdefend.io/)"): se vuelven enlace para que el paso
+// este a un clic. Solo https:// y nada mas: un 'javascript:' o un 'http://' se
+// queda como texto. El punto o la coma que cierran la frase no son de la URL.
+function ConEnlaces({t}){
+  const partes = String(t ?? '').split(/(https:\/\/[^\s()<>"']*[^\s()<>"'.,;:])/);
+  return partes.map((p, i) => i % 2
+    ? html`<a key=${i} href=${p} target="_blank" rel="noopener noreferrer">${p}</a>` : p);
+}
+
 // La lectura de Claude. Los ULTRAGENTES miden; Claude lee los seis juntos y
 // dice que significan. Cada afirmacion trae citas literales de los informes y
 // el servidor comprueba que existan: aqui se ve cuales pasaron (✓) y cuales no
@@ -788,7 +798,7 @@ function Ultragentes(){
           </div>`)}
         ${(inf.recomendaciones || []).length > 0 && html`
           <div class="ultra-sec">Recomendaciones</div>
-          <ol class="ultra-recos">${inf.recomendaciones.map((r, i) => html`<li key=${i}>${r}</li>`)}</ol>`}
+          <ol class="ultra-recos">${inf.recomendaciones.map((r, i) => html`<li key=${i}><${ConEnlaces} t=${r}/></li>`)}</ol>`}
         ${(inf.advertencias || []).length > 0 && html`
           <div class="ultra-avisos"><b>Lo que este agente NO sabe</b>
             <ul>${inf.advertencias.map((a, i) => html`<li key=${i}>${a}</li>`)}</ul>
