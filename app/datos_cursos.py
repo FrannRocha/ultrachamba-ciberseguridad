@@ -10,6 +10,22 @@ Como se lleno. Un agente verifico las 26 entradas una por una con peticiones
 reales el 18-20 de agosto de 2026, distinguiendo lo gratis de verdad de lo que
 solo lo parece. Lo que no se pudo confirmar quedo fuera o marcado.
 
+Ampliado el 9-dic-2026 con 13 entradas mas, cada una abierta con una peticion
+real ese dia y con lo que la pagina CONFIRMA (gratis, horas, credencial). Lo que
+la pagina no confirmo no se escribio: donde las horas no constan, `duracion` lo
+dice y el planificador de los ULTRAGENTES asume 20 horas, y lo avisa. Salieron
+de un hueco medido: el ULTRAGENTE de Carrera solo encontraba UN paso gratuito
+para el rol de GRC, porque el catalogo no tenia nada gratis de ISO 27001, de
+SOC practico ni de seguridad de IA.
+
+Cambios del mundo que este catalogo ya refleja (comprobados el 9-dic-2026):
+  - ISC2 Certified in Cybersecurity (CC): el programa "One Million" con curso
+    y examen GRATIS cerro inscripciones nuevas el 20 de mayo de 2026.
+  - picoCTF ahora se llama CyLab Security Academy (cylabacademy.org), la
+    plataforma gratuita de Carnegie Mellon; mismas cuentas y progreso.
+  - LetsDefend firmo su adquisicion por Hack The Box.
+  - Lakera Gandalf redirige ahora a "Agent Breaker" (play.lakera.ai).
+
 Descartados con evidencia, para que nadie los vuelva a proponer:
   - SANS Cyber Aces: RETIRADO por la propia SANS el 1 de junio de 2023.
   - Mexico X: caido, 522 de Cloudflare tambien en navegador real.
@@ -287,5 +303,195 @@ CATALOGO = [
         "descripcion": "Catalogo gratuito con certificado, de nivel basico en tecnologia.",
         "por_que": "Certificados gratis, pero contenido basico: sirve de relleno, no "
                    "de diferenciador.",
+    },
+
+    # -----------------------------------------------------------------------
+    # AMPLIACION DEL 9-dic-2026. Cada URL abierta ese dia; `comprobado` lo
+    # registra. Ordenadas por rol: SOC, AppSec/ofensiva, GRC, IA.
+    # -----------------------------------------------------------------------
+    {
+        "nombre": "LetsDefend — SOC Fundamentals y Phishing Email Analysis",
+        "institucion": "LetsDefend (en proceso de adquisicion por Hack The Box)",
+        "url": "https://letsdefend.io/",
+        "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
+        "credencial": "",
+        "convocatoria": "permanente", "duracion": "a tu ritmo", "idioma": "ingles",
+        "descripcion": "SOC simulado: investigacion de alertas en un SIEM, analisis de "
+                       "correos de phishing y respuesta a incidentes. Los cursos 'SOC "
+                       "Fundamentals' y 'Phishing Email Analysis' estan marcados como "
+                       "gratuitos en la portada.",
+        "por_que": "Es lo mas parecido al dia uno de un analista SOC Tier 1 sin "
+                   "pagar: practica que se cuenta en la entrevista tecnica.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "Network Defense",
+        "institucion": "Cisco Networking Academy",
+        "url": "https://www.netacad.com/courses/network-defense",
+        "area": "redes", "modalidad": "linea", "gratis": "total",
+        "credencial": "",
+        "convocatoria": "permanente", "duracion": "ver la pagina del curso",
+        "idioma": "ingles",
+        "descripcion": "Curso gratuito de defensa de red: firewalls, seguridad de redes, "
+                       "control de acceso y monitoreo de seguridad.",
+        "por_que": "Redes es parte del nucleo de SOC y de pentesting, y NetAcad lo "
+                   "ensena gratis con la misma cuenta de la ruta de analista.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "Introduction to Cybersecurity",
+        "institucion": "Cisco Networking Academy",
+        "url": "https://www.netacad.com/courses/introduction-to-cybersecurity",
+        "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
+        "credencial": "",
+        "convocatoria": "permanente", "duracion": "introductorio, ver la pagina",
+        "idioma": "ingles",
+        "descripcion": "Curso gratuito de entrada: amenazas, phishing, ingenieria "
+                       "social y proteccion de datos personales.",
+        "por_que": "Puerta de entrada si empiezas de cero; si ya estudias "
+                   "ciberseguridad, salta directo a la ruta de analista.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "Web Security Academy",
+        "institucion": "PortSwigger",
+        "url": "https://portswigger.net/web-security",
+        "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
+        "credencial": "",
+        "convocatoria": "permanente", "duracion": "a tu ritmo", "idioma": "ingles",
+        "descripcion": "Formacion gratuita de seguridad de aplicaciones web con "
+                       "laboratorios: OWASP, inyecciones (SQLi), XSS, autenticacion, APIs; "
+                       "pruebas de penetracion web con Burp Suite. La certificacion "
+                       "(Burp Suite Certified Practitioner) es aparte y de pago.",
+        "por_que": "El estandar de facto para aprender AppSec: los laboratorios "
+                   "resueltos son portafolio que un reclutador tecnico reconoce.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "OverTheWire: Bandit",
+        "institucion": "OverTheWire",
+        "url": "https://overthewire.org/wargames/bandit/",
+        "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
+        "credencial": "",
+        "convocatoria": "permanente", "duracion": "a tu ritmo", "idioma": "ingles",
+        "descripcion": "Juego por niveles 'para principiantes absolutos' que ensena "
+                       "la terminal de Linux y bash por SSH.",
+        "por_que": "Linux por linea de comandos es requisito silencioso de SOC y de "
+                   "pentesting; aqui se aprende jugando y sin instalar nada.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "CyLab Security Academy (antes picoCTF)",
+        "institucion": "Carnegie Mellon University",
+        "url": "https://cylabacademy.org",
+        "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
+        "credencial": "",
+        "convocatoria": "permanente", "duracion": "a tu ritmo", "idioma": "ingles",
+        "descripcion": "Plataforma gratuita de Carnegie Mellon con retos tipo CTF: "
+                       "criptografia, forense, exploits web e ingenieria inversa, "
+                       "hasta seguridad de IA. Conserva las cuentas de picoCTF.",
+        "por_que": "Marca universitaria fuerte, gratis, y las competencias anuales "
+                   "dan algo concreto que poner en el CV.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "Developing Secure Software (LFD121)",
+        "institucion": "Linux Foundation / OpenSSF",
+        "url": "https://training.linuxfoundation.org/training/developing-secure-software-lfd121/",
+        "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
+        "credencial": "Insignia digital de la Linux Foundation",
+        "convocatoria": "permanente", "duracion": "16-20 horas", "idioma": "ingles",
+        "descripcion": "Desarrollo de software seguro: secure coding, validacion de "
+                       "entradas, vulnerabilidades comunes y seguridad de la cadena "
+                       "de suministro. Gratuito, con insignia digital.",
+        "por_que": "Credencial gratuita de una fundacion seria para el perfil AppSec "
+                   "y DevSecOps, donde casi todo lo demas cuesta.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "ISO 27001 Foundations Course & Certification",
+        "institucion": "Advisera",
+        "url": "https://advisera.com/training/iso-27001-foundations-course/",
+        "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
+        "credencial": "Certificado ISO 27001 Foundations e insignia para LinkedIn (al aprobar el examen)",
+        "convocatoria": "permanente", "duracion": "8 horas", "idioma": "ingles",
+        "descripcion": "Curso gratuito de ISO 27001 y del SGSI (ISMS): requisitos de "
+                       "la norma, gestion de riesgos y Anexo A, con examen y "
+                       "certificado sin costo. 10 CPE.",
+        "por_que": "La unica credencial gratuita de ISO 27001 encontrada: cierra el "
+                   "hueco del rol GRC sin pagar un 'Foundation' de 200 USD.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "Introduccion a los conceptos de seguridad, cumplimiento e identidad",
+        "institucion": "Microsoft Learn",
+        "url": "https://learn.microsoft.com/es-mx/training/paths/describe-concepts-of-security-compliance-identity/",
+        "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
+        "credencial": "",
+        "convocatoria": "permanente", "duracion": "2 modulos, nivel principiante",
+        "idioma": "espanol",
+        "descripcion": "Ruta gratuita en espanol: conceptos de seguridad y "
+                       "cumplimiento, y gestion de identidades y accesos (Entra ID). "
+                       "Es la primera parte del temario de SC-900, sin pagar el examen.",
+        "por_que": "En espanol y gratis; adelanta el temario de una certificacion "
+                   "que luego puedes presentar cuando haya presupuesto.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "Red Teaming LLM Applications",
+        "institucion": "DeepLearning.AI (con Giskard)",
+        "url": "https://www.deeplearning.ai/courses/red-teaming-llm-applications",
+        "area": "ia", "modalidad": "linea", "gratis": "examen-pago",
+        "costo_examen": "el curso es gratis; la constancia exige la suscripcion PRO",
+        "credencial": "",
+        "convocatoria": "permanente", "duracion": "1h39m, 7 lecciones",
+        "idioma": "ingles",
+        "descripcion": "Curso corto de red teaming de aplicaciones LLM: prompt "
+                       "injection, fugas de datos y evaluacion de vulnerabilidades de "
+                       "modelos.",
+        "por_que": "Hora y media para entrar al vocabulario de seguridad de IA, el "
+                   "diferenciador mas raro de un perfil junior.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "Agent Breaker (antes Gandalf)",
+        "institucion": "Lakera",
+        "url": "https://play.lakera.ai/agent-breaker",
+        "area": "ia", "modalidad": "linea", "gratis": "total",
+        "credencial": "",
+        "convocatoria": "permanente", "duracion": "a tu ritmo", "idioma": "ingles",
+        "descripcion": "Juego para probar tus habilidades de ataque a IA: prompt "
+                       "injection y jailbreaks contra agentes, por niveles.",
+        "por_que": "Practica de red teaming de IA con resultado medible, util para "
+                   "un post o un repositorio de portafolio.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "OWASP Top 10 para LLM y Top 10 Agentico 2026",
+        "institucion": "OWASP Gen AI Security Project",
+        "url": "https://genai.owasp.org/",
+        "area": "ia", "modalidad": "linea", "gratis": "total",
+        "credencial": "",
+        "convocatoria": "permanente", "duracion": "lectura, a tu ritmo",
+        "idioma": "ingles",
+        "descripcion": "Las listas de referencia de riesgos de seguridad de LLM y de "
+                       "agentes (edicion 2026), con hojas de trucos y guias de gobierno "
+                       "de seguridad de IA.",
+        "por_que": "Es el vocabulario que usan los anuncios de AI security: citarlo "
+                   "bien en una entrevista dice que sabes de que hablas.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "LLM Course",
+        "institucion": "Hugging Face",
+        "url": "https://huggingface.co/learn/llm-course",
+        "area": "ia", "modalidad": "linea", "gratis": "total",
+        "credencial": "",
+        "convocatoria": "permanente", "duracion": "a tu ritmo", "idioma": "ingles",
+        "descripcion": "Curso gratuito de modelos de lenguaje grandes (LLM) y NLP: "
+                       "transformers, ajuste fino y modelos de razonamiento.",
+        "por_que": "Base tecnica de IA para entender lo que luego se ataca o se "
+                   "defiende en seguridad de IA.",
+        "comprobado": "2026-12-09",
     },
 ]

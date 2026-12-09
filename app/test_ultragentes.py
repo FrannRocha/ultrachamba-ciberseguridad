@@ -179,6 +179,15 @@ caso("con 0 USD ningun candidato cuesta", any(c["costo"] > 0 for c in cands), Fa
 caso("lo de precio desconocido queda fuera y se lista",
      "ISC2 Certified in Cybersecurity (CC)" in sin_precio, True)
 
+lfd = next((c for c in cands if "LFD121" in c["nombre"]), None)
+caso("CONTROL: 'Linux Foundation' en la credencial no ensena Linux (sistemas)",
+     lfd is not None and "sistemas" in lfd["cubre"], False)
+portswigger = next((c for c in cands if "Web Security Academy" in c["nombre"]), None)
+caso("CONTROL: 'inyecciones (SQLi)' no ensena SQL",
+     portswigger is not None and "datos" in portswigger["cubre"], False)
+caso("pero PortSwigger si ensena AppSec",
+     portswigger is not None and "appsec" in portswigger["cubre"], True)
+
 vacs_nube = [vacante("Cloud Security Intern", "AWS, IAM, Terraform y redes") for _ in range(20)]
 from ultragentes.mercado import familias_por_vacante   # noqa: E402
 obj = Objetivo(familias_por_vacante(vacs_nube), ROLES["nube"])

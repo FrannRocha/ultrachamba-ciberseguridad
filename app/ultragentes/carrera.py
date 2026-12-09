@@ -100,7 +100,12 @@ def candidatos(tienes_certs: set[str], presupuesto: float) -> tuple[list[dict], 
         # Un curso que ES la ruta de una certificacion ya listada no se repite.
         if any(tiene_termino(texto, m) for m, _ in todas_menciones):
             continue
-        fams = familias_en(texto, FAMILIAS)
+        # Lo que ENSENA sale del nombre y la descripcion, nunca de la
+        # credencial: "Insignia de la Linux Foundation" nombra a un emisor, no
+        # ensena Linux. Medido el 9-dic-2026: con la credencial dentro, LFD121
+        # (software seguro) salia en el plan de SOC como curso de sistemas.
+        ensena = normalizar(f"{cu.get('nombre') or ''} {cu.get('descripcion') or ''}")
+        fams = familias_en(ensena, FAMILIAS)
         if not fams and cu.get("area") in AREA_A_FAMILIA:
             fams = {AREA_A_FAMILIA[cu["area"]]}
         if not fams:
