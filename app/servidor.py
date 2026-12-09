@@ -609,6 +609,20 @@ class Manejador(BaseHTTPRequestHandler):
                     "pendientes": formacion.pendientes(),
                     "en_marcha": formacion.en_marcha(),
                 })
+            if u.path == "/api/ultragentes":
+                # Los agentes ultra especializados: cada uno contesta una
+                # pregunta de carrera midiendo la base. Ver `ultragentes/`.
+                import ultragentes
+                return self._responder({"ultragentes": ultragentes.listar()})
+            if m := re.match(r"^/api/ultragentes/(\w+)$", u.path):
+                import ultragentes
+                if m.group(1) not in ultragentes.REGISTRO:
+                    return self._responder(
+                        {"error": f"no existe el ULTRAGENTE {m.group(1)}",
+                         "hay": list(ultragentes.REGISTRO)}, 404)
+                inf = ultragentes.ejecutar(m.group(1))
+                return self._responder({"informe": inf.a_dict(),
+                                        "markdown": inf.a_markdown()})
             if m := re.match(r"^/api/vacante/([\w]+)$", u.path):
                 return self._responder(detalle(m.group(1)))
             return self._responder({"error": "no encontrado"}, 404)

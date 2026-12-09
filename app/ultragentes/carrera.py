@@ -224,7 +224,9 @@ class UltragenteCarrera(Ultragente):
         if len(del_rol) >= MINIMO_VACANTES_ROL:
             por_vacante, sobre = del_rol, f"las {len(del_rol)} vacantes de {rol['nombre']}"
         else:
-            por_vacante, sobre = por_vacante_todo, f"las {corpus.n} vacantes de tu segmento"
+            por_vacante = por_vacante_todo
+            sobre = (f"las {corpus.n} vacantes de tu segmento" if corpus.n else
+                     "ninguna vacante: la base aun no tiene recoleccion")
         proba = {f["clave"]: f["p"] for f in d["familias"]}
         objetivo = Objetivo(por_vacante, rol)
 
@@ -237,6 +239,7 @@ class UltragenteCarrera(Ultragente):
         alc0 = objetivo.alcanzables(tienes)
         alc1 = pasos[-1]["alc_despues"] if pasos else alc0
         horas_plan = pasos[-1]["horas_acum"] if pasos else 0
+        n_pasos = f"{len(pasos)} paso" + ("" if len(pasos) == 1 else "s")
         meses_plan = horas_plan / (horas_semana * SEMANAS_POR_MES) if horas_semana else 0
 
         inf.datos = {
@@ -253,13 +256,13 @@ class UltragenteCarrera(Ultragente):
         if pasos:
             if objetivo.medido and alc0 is not None:
                 inf.titular = (
-                    f"Rol objetivo: {rol['nombre']}. En {len(pasos)} pasos (~{horas_plan:.0f} h, "
+                    f"Rol objetivo: {rol['nombre']}. En {n_pasos} (~{horas_plan:.0f} h, "
                     f"{meses_plan:.1f} meses a {horas_semana:.0f} h/semana, "
                     f"{pasos[-1]['gasto_acum']:.0f} USD) tus vacantes alcanzables pasan de "
                     f"{pct(alc0)} a {pct(alc1)}.")
             else:
                 inf.titular = (
-                    f"Rol objetivo: {rol['nombre']}. En {len(pasos)} pasos (~{horas_plan:.0f} h) "
+                    f"Rol objetivo: {rol['nombre']}. En {n_pasos} (~{horas_plan:.0f} h) "
                     f"cubres {pct(final)} de lo que pide el rol (hoy {pct(inicio)}).")
         else:
             inf.titular = (f"Rol objetivo: {rol['nombre']}. No hay nada en el catalogo, "

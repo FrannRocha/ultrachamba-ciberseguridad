@@ -212,6 +212,27 @@ footer code{background:rgba(255,255,255,.12);color:#fff;padding:2px 7px;border-r
   margin:0 0 18px;max-width:760px}
 .intro-cursos b{color:var(--morado-oscuro);font-weight:700}
 
+/* ULTRAGENTES: agentes ultra especializados, uno por pregunta de carrera */
+.ultra-agentes{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.ultra-pregunta{font-style:italic;color:var(--txt2);font-size:13.5px;margin:2px 0 12px}
+.ultra-titular{font-size:1.08rem;font-weight:800;color:var(--morado-oscuro);
+  line-height:1.5;margin:0 0 6px}
+.ultra-sec{margin:20px 0 4px;font-weight:800;font-size:12.5px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--morado-oscuro)}
+.ultra-texto{color:var(--txt2);font-size:13.5px;line-height:1.6;margin:4px 0 10px;
+  white-space:pre-line}
+.ultra-tabla-caja{overflow-x:auto;margin:6px 0 4px}
+.ultra-tabla{border-collapse:collapse;width:100%;font-size:12.8px}
+.ultra-tabla th{text-align:left;font-weight:800;color:var(--txt2);font-size:11px;
+  letter-spacing:.06em;text-transform:uppercase;border-bottom:2px solid var(--borde);
+  padding:7px 8px;white-space:nowrap}
+.ultra-tabla td{border-bottom:1px solid var(--borde);padding:7px 8px;vertical-align:top}
+.ultra-recos li{margin:6px 0;line-height:1.55}
+.ultra-avisos{background:var(--tarjeta-alt);border-left:3px solid var(--alerta);
+  border-radius:8px;padding:10px 14px;margin-top:14px;font-size:12.8px;color:var(--txt2)}
+.ultra-avisos li{margin:4px 0}
+.tarjeta.ultra{border-left:3px solid var(--morado)}
+
 /* Plan de hoy */
 .marcador{background:var(--morado-oscuro);color:#fff;border-radius:18px;
   padding:20px 24px;margin:18px 0 22px}
@@ -522,6 +543,96 @@ function Cursos(){
       </button>
     </div>
     ${datos.cursos.map(c => html`<${Curso} key=${c.id} c=${c}/>`)}
+  </div>`;
+}
+
+// ULTRAGENTES. Cada uno contesta UNA pregunta de carrera midiendo la base,
+// no opinando: probabilidad de demanda con su intervalo, roles, brechas,
+// certificaciones y el plan por fases que orquesta a los demas. Los textos
+// de las tablas vienen de anuncios externos, asi que se pintan como TEXTO,
+// nunca como HTML: el unico formato que se interpreta es **negrita**.
+function Negritas({t}){
+  const partes = String(t ?? '').split('**');
+  return partes.map((p, i) => i % 2 ? html`<b key=${i}>${p}</b>` : p);
+}
+
+function Ultragentes(){
+  const [lista, setLista] = useState([]);
+  const [clave, setClave] = useState('carrera');
+  const [datos, setDatos] = useState(null);
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState(null);
+  const [copiado, setCopiado] = useState(false);
+
+  useEffect(() => { fetch('/api/ultragentes').then(r => r.json())
+    .then(d => setLista(d.ultragentes || [])).catch(e => setError(String(e))); }, []);
+
+  useEffect(() => {
+    setCargando(true); setError(null); setCopiado(false);
+    fetch('/api/ultragentes/' + clave).then(r => r.json())
+      .then(d => { if (d.error) setError(d.error); setDatos(d); })
+      .catch(e => setError(String(e)))
+      .finally(() => setCargando(false));
+  }, [clave]);
+
+  const inf = datos && datos.informe;
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(datos.markdown); setCopiado(true); }
+    catch(e) { setError('No se pudo copiar: ' + e); }
+  };
+
+  return html`
+  <div class="bloque-cursos">
+    <div class="seccion">ULTRAGENTES
+      <span class="sub-seccion">agentes ultra especializados · miden tu base, no opinan</span>
+    </div>
+    <div class="intro-cursos">
+      Cada ULTRAGENTE contesta <b>una sola pregunta</b> y la contesta midiendo las
+      vacantes de tu base: probabilidades con su <b>intervalo de confianza</b>,
+      certificaciones con <b>precio y fecha de comprobación</b>, y una sección que
+      dice <b>lo que no sabe</b>. El de Plan de Carrera orquesta a los otros cuatro.
+    </div>
+    <div class="ultra-agentes">
+      ${lista.map(a => html`
+        <button key=${a.clave} class=${'f' + (a.clave === clave ? ' on' : '')}
+                title=${a.pregunta} onClick=${() => setClave(a.clave)}>
+          ${a.nombre.replace('ULTRAGENTE de ', '')}
+        </button>`)}
+    </div>
+    ${error && html`<div class="error">${error}</div>`}
+    ${cargando && html`<div class="cargando">El ULTRAGENTE está midiendo tu base…</div>`}
+    ${!cargando && inf && html`
+      <div class="tarjeta ultra">
+        <div class="titulo">${inf.nombre}</div>
+        <div class="ultra-pregunta">${inf.pregunta}</div>
+        <div class="ultra-titular">${inf.titular}</div>
+        ${(inf.secciones || []).map((sec, i) => html`
+          <div key=${i}>
+            <div class="ultra-sec">${sec.titulo}</div>
+            ${sec.texto && html`<div class="ultra-texto"><${Negritas} t=${sec.texto}/></div>`}
+            ${sec.columnas && sec.columnas.length > 0 && sec.filas && sec.filas.length > 0 && html`
+              <div class="ultra-tabla-caja"><table class="ultra-tabla">
+                <thead><tr>${sec.columnas.map((c, j) => html`<th key=${j}>${c}</th>`)}</tr></thead>
+                <tbody>${sec.filas.map((f, j) => html`
+                  <tr key=${j}>${f.map((c, k) => html`<td key=${k}>${String(c)}</td>`)}</tr>`)}
+                </tbody>
+              </table></div>`}
+          </div>`)}
+        ${(inf.recomendaciones || []).length > 0 && html`
+          <div class="ultra-sec">Recomendaciones</div>
+          <ol class="ultra-recos">${inf.recomendaciones.map((r, i) => html`<li key=${i}>${r}</li>`)}</ol>`}
+        ${(inf.advertencias || []).length > 0 && html`
+          <div class="ultra-avisos"><b>Lo que este agente NO sabe</b>
+            <ul>${inf.advertencias.map((a, i) => html`<li key=${i}>${a}</li>`)}</ul>
+          </div>`}
+        <details>
+          <summary>Método (cómo se calculó)</summary>
+          <div class="porque">${inf.metodo}</div>
+        </details>
+        <div class="acciones">
+          <button class="btn" onClick=${copiar}>${copiado ? 'Copiado ✓' : 'Copiar en Markdown'}</button>
+        </div>
+      </div>`}
   </div>`;
 }
 
@@ -882,6 +993,11 @@ function App(){
   useEffect(() => { fetch('/api/cola').then(r=>r.json())
     .then(d => setTotalPlan((d.cola||[]).length)).catch(()=>{}); }, []);
 
+  // Cuantos ULTRAGENTES hay, preguntado al servidor y no escrito a mano.
+  const [totalUltra, setTotalUltra] = useState(null);
+  useEffect(() => { fetch('/api/ultragentes').then(r=>r.json())
+    .then(d => setTotalUltra((d.ultragentes||[]).length)).catch(()=>{}); }, []);
+
   const irAFiltros = () => refFiltros.current?.scrollIntoView({behavior:'smooth', block:'start'});
 
   return html`
@@ -912,10 +1028,16 @@ function App(){
                 onClick=${() => setVista('plan')}>
           ★ Plan de hoy <span class="cuenta">${totalPlan ?? '—'}</span>
         </button>
+        <button class=${'pest' + (vista === 'ultragentes' ? ' on' : '')}
+                onClick=${() => setVista('ultragentes')}>
+          ⚡ Ultragentes <span class="cuenta">${totalUltra ?? '—'}</span>
+        </button>
       </div>
 
       ${vista === 'plan'
         ? html`<${Plan}/>`
+        : vista === 'ultragentes'
+        ? html`<${Ultragentes}/>`
         : vista === 'formacion'
         ? html`<${Cursos}/>`
         : html`<${React.Fragment}>

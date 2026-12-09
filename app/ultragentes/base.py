@@ -57,10 +57,12 @@ class Informe:
         return s
 
     def a_dict(self) -> dict:
-        return asdict(self)
+        """Siempre serializable: los conjuntos y fechas pasan a listas y texto."""
+        return json.loads(self.a_json())
 
     def a_json(self) -> str:
-        return json.dumps(self.a_dict(), ensure_ascii=False, indent=2, default=str)
+        return json.dumps(asdict(self), ensure_ascii=False, indent=2,
+                          default=lambda o: sorted(o) if isinstance(o, set) else str(o))
 
     def a_markdown(self) -> str:
         """El informe en Markdown: para la terminal, Obsidian o un correo."""
