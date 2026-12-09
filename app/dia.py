@@ -211,6 +211,18 @@ def sacar_aprobadas() -> str:
     return ", ".join(f"{h.get('id','')[:8]}:{h.get('estado')}" for h in hechas)
 
 
+def cargar_formacion() -> str:
+    """Mete en la base el catalogo de cursos comprobado a mano.
+
+    Sin red y en milisegundos. Va en el ciclo porque, si no, el catalogo de
+    `datos_cursos.py` solo existia en el codigo: ningun paso lo cargaba y el
+    carril de formacion arrancaba vacio en cada instalacion nueva.
+    """
+    import cursos
+    r = cursos.cargar_catalogo()
+    return f"{r['catalogo']} cursos del catalogo, {r['elegibles']} elegibles"
+
+
 def preparar_cola() -> str:
     import cola
     elegidas = cola.elegir()
@@ -253,6 +265,7 @@ def ejecutar(rapido: bool = False) -> list[dict]:
         ("tramites", revisar_tramites),
         ("acuses", confirmar_acuses),
         ("aprobadas", sacar_aprobadas),
+        ("formacion", cargar_formacion),
         ("cola", preparar_cola),
         ("regenerar", regenerar),
         ("salud", revisar_salud),

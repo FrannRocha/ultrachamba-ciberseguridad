@@ -167,6 +167,8 @@ python app/pipeline.py        # recolección + análisis
 python app/excavadora.py      # recolección amplia por oleadas
 python app/generar_todo.py    # regenera dashboard y bóveda
 python app/salud.py           # comprobaciones de integridad de los datos
+python app/cursos.py --cargar # carga el catalogo de cursos comprobado a mano
+                              # (el ciclo diario ya lo hace en el paso "formacion")
 ```
 
 En Windows hay dos atajos: `ciclo-diario.bat` (el ciclo del día) y

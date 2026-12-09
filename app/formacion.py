@@ -458,6 +458,18 @@ ALIAS_PROGRAMAS = [
 ]
 
 
+def _asegurar_tramites(con) -> None:
+    """Crea la tabla `tramites` si aun no existe.
+
+    Su esquema vive en `tramites.py` y solo se creaba al revisar Gmail. En una
+    instalacion sin Gmail --la de por defecto-- `python formacion.py` moria con
+    "no such table: tramites" (9-dic-2026). Importar `tramites` es seguro: en
+    la cabecera solo trae `almacen` y `nucleo`, nada de Google.
+    """
+    import tramites
+    tramites._preparar(con)
+
+
 def tramite_vivo_de(curso: dict) -> dict | None:
     """Devuelve el tramite abierto que YA cubre este curso, si lo hay.
 
@@ -488,6 +500,7 @@ def tramite_vivo_de(curso: dict) -> dict | None:
     if len(palabras) < 2 and not alias_activos:
         return None
     with conexion() as con:
+        _asegurar_tramites(con)
         filas = con.execute("""
             SELECT id, titulo, organizacion, remitente, clase, estado, accion
             FROM tramites
@@ -666,6 +679,7 @@ def enlazar(curso_id: str, tramite_id: str) -> dict:
     with conexion() as con:
         curso = con.execute("SELECT nombre, cierra FROM cursos WHERE id=?",
                             (curso_id,)).fetchone()
+        _asegurar_tramites(con)
         tram = con.execute("SELECT titulo, hilo_gmail FROM tramites WHERE id=?",
                            (tramite_id,)).fetchone()
         if not curso or not tram:
