@@ -48,15 +48,39 @@ BONO_CREDENCIAL = 1.15       # a igual ganancia, mejor algo que se pone en el CV
 AREA_A_FAMILIA = {"nube": "nube", "ia": "ia_ml", "redes": "redes"}
 
 
+_CANTIDAD = r"(\d+)\s*(horas?|hrs?|h|minutos?|mins?)"
+
+
 def _horas_de(duracion: str | None) -> float:
-    """'10-15 horas' -> 12.5; '120 horas' -> 120; lo demas -> 20 (supuesto dicho)."""
+    """Las horas que dice el catalogo; si no las dice, 20 (supuesto dicho).
+
+    '10-15 horas' -> 12.5 · '120 horas' -> 120 · '30+ horas' -> 30 ·
+    '1h39m' -> 1.65 · '97 minutos' -> 1.62 · '20 minutos + 4 horas + 10 horas'
+    -> 14.33 (las partes se suman) · 'a tu ritmo' -> 20.
+
+    Medido el 9-dic-2026, antes de leer minutos, '+' y 'NhMm': la ruta de
+    SC-900 (97 minutos) contaba como 20 h, 'Hola IA' (14 h) como 4 y Google
+    Cloud Skills Boost (30+ h) como 20. El plan elegia con horas falsas.
+    """
     t = normalizar(duracion or "")
     m = re.search(r"(\d+)\s*(?:-|a)\s*(\d+)\s*h", t)
     if m:
         return (int(m.group(1)) + int(m.group(2))) / 2
-    m = re.search(r"(\d+)\s*h", t)
+    m = re.search(r"(\d+)\s*h\s*(\d+)\s*m\b", t)
+    if m:
+        return round(int(m.group(1)) + int(m.group(2)) / 60, 2)
+    partes = [p.strip() for p in t.split("+")]
+    if len(partes) > 1:
+        cantidades = [re.fullmatch(_CANTIDAD, p) for p in partes]
+        if all(cantidades):
+            return round(sum(int(c.group(1)) / (60 if c.group(2).startswith("m") else 1)
+                             for c in cantidades), 2)
+    m = re.search(r"(\d+)\s*\+?\s*h", t)
     if m:
         return float(m.group(1))
+    m = re.search(r"(\d+)\s*min", t)
+    if m:
+        return round(int(m.group(1)) / 60, 2)
     return 20.0
 
 
@@ -86,6 +110,16 @@ def _solo_certifica(cu: dict) -> bool:
     return any(c.get("solo_certifica") and c["nombre"] == cu.get("nombre") for c in CATALOGO)
 
 
+def _requisitos_de(cu: dict) -> list[str]:
+    """Los cursos que el catalogo pide ANTES de este, por nombre (`requiere_cursos`).
+    Como `solo_certifica`, la marca vive en el catalogo escrito a mano."""
+    if cu.get("requiere_cursos"):
+        return list(cu["requiere_cursos"])
+    from datos_cursos import CATALOGO
+    return next((list(c.get("requiere_cursos") or []) for c in CATALOGO
+                 if c["nombre"] == cu.get("nombre")), [])
+
+
 def candidatos(tienes_certs: set[str], presupuesto: float) -> tuple[list[dict], list[str]]:
     """Lo que el plan puede elegir, y lo que se quedo fuera por precio sin confirmar."""
     salida, sin_precio = [], []
@@ -107,8 +141,13 @@ def candidatos(tienes_certs: set[str], presupuesto: float) -> tuple[list[dict], 
                        "nivel": c.get("nivel") or "entry"})
         salida[-1]["aporte"] = aporte(salida[-1]["cubre"], salida[-1]["horas"])
 
+    # Las certificaciones que el plan YA cubre: las que puede elegir (caben en
+    # el presupuesto) y las que ya tienes. Solo de esas se omite el curso que es
+    # su ruta, para no contar dos veces lo mismo.
+    cubiertas = {c["id"] for c in salida} | {f"cert:{k}" for k in tienes_certs}
     todas_menciones = [(m, f"cert:{k}") for k, c in CERTIFICACIONES.items()
                        for m in c["menciones"] if len(m) > 4]
+    por_nombre: dict[str, str] = {}
     for cu in _cursos_disponibles():
         if (cu.get("gratis") or "") not in ("total", "examen-pago"):
             continue
@@ -121,8 +160,13 @@ def candidatos(tienes_certs: set[str], presupuesto: float) -> tuple[list[dict], 
             continue
         texto = normalizar(" ".join(str(cu.get(k) or "") for k in
                                     ("nombre", "descripcion", "credencial")))
-        # Un curso que ES la ruta de una certificacion ya listada no se repite.
-        if any(tiene_termino(texto, m) for m, _ in todas_menciones):
+        # Un curso que ES la ruta de una certificacion ya cubierta no se repite.
+        # Si la certificacion quedo FUERA por precio, su temario gratis si
+        # entra: aprender sin pagar el examen sigue sumando, y era justo lo que
+        # se perdia. Medido el 9-dic-2026: con presupuesto 0 se caian la ruta
+        # en espanol de SC-900 (gratis del todo) y el material de AZ-900 y de
+        # AWS Cloud Practitioner, porque sus examenes cuestan.
+        if any(tiene_termino(texto, m) for m, cert in todas_menciones if cert in cubiertas):
             continue
         # Lo que ENSENA sale del nombre y la descripcion, nunca de la
         # credencial: "Insignia de la Linux Foundation" nombra a un emisor, no
@@ -143,6 +187,16 @@ def candidatos(tienes_certs: set[str], presupuesto: float) -> tuple[list[dict], 
                        "credencial": credencial, "menciones": [],
                        "nivel": cu.get("nivel") or "entry"})
         salida[-1]["aporte"] = aporte(salida[-1]["cubre"], salida[-1]["horas"])
+        salida[-1]["_previos"] = _requisitos_de(cu)
+        por_nombre[cu["nombre"]] = salida[-1]["id"]
+    # Lo que el catalogo pide antes de un curso (la ruta SC-200 de Microsoft
+    # pide la de SC-900) se vuelve requisito del plan, como entre
+    # certificaciones. Si el previo no esta entre los candidatos (lo
+    # descartaste o cerro), no se bloquea: la descripcion lo sigue diciendo.
+    for c in salida:
+        previos = c.pop("_previos", None)
+        if previos:
+            c["requiere"] = [por_nombre[n] for n in previos if n in por_nombre]
     return salida, sin_precio
 
 
@@ -223,11 +277,24 @@ def planificar(objetivo: Objetivo, tienes, cands: list[dict],
     gastado, horas = 0.0, 0.0
     hechos: set[str] = set()
     restantes = list(cands)
+    por_id = {c["id"]: c for c in cands}
+
+    def cumplido(req: str) -> bool:
+        if req in hechos:
+            return True
+        # Un CURSO previo cuenta como hecho si ya dominas lo que ensena: no se
+        # te pide repetirlo. Sin esto, el previo no sumaria nada, el voraz no
+        # lo elegiria nunca y dejaria bloqueado al siguiente. (Una
+        # certificacion previa, en cambio, se exige: es un papel, no un saber.)
+        previo = por_id.get(req)
+        return (req.startswith("curso:") and previo is not None
+                and all(actual.get(f, 0.0) >= 0.5 for f in previo["cubre"]))
+
     while len(elegidos) < MAX_PASOS:
         v0 = objetivo.valor(actual)
         mejor, mejor_ratio = None, 0.0
         for c in restantes:
-            if any(r not in hechos for r in c["requiere"]):
+            if not all(cumplido(r) for r in c["requiere"]):
                 continue
             if not nivel_alcanzable(c, actual):
                 continue
@@ -268,6 +335,31 @@ def planificar(objetivo: Objetivo, tienes, cands: list[dict],
         paso.update(horas_acum=horas, gasto_acum=gastado, dominio=dict(actual))
         elegidos.append(paso)
     return elegidos
+
+
+def lo_que_sigue(faltan: list[str], pasos: list[dict], cands: list[dict],
+                 dominio: dict[str, float]) -> tuple[list[dict], list[str]]:
+    """Para lo que el plan deja sin cubrir: el candidato que mas cierra cada hueco.
+
+    Antes el informe decia "el catalogo gratuito no lo cubre" siempre que algo
+    del nucleo quedaba fuera, aunque el catalogo SI lo tuviera y solo hubiera
+    faltado sitio en el plan. Devuelve (siguientes, familias sin nada).
+    """
+    en_plan = {p["id"] for p in pasos}
+    siguientes: list[dict] = []
+    sin_catalogo: list[str] = []
+    for f in faltan:
+        hueco = 1.0 - dominio.get(f, 0.0)
+        opciones = [c for c in cands if f in c["cubre"] and c["id"] not in en_plan]
+        if not opciones:
+            sin_catalogo.append(f)
+            continue
+        mejor = max(opciones, key=lambda c: (min(hueco, (c.get("aporte") or
+                                                         aporte(c["cubre"], c["horas"]))[f]),
+                                             -c["horas"]))
+        if mejor not in siguientes:
+            siguientes.append(mejor)
+    return siguientes, sin_catalogo
 
 
 def fase(mes: float) -> str:
@@ -453,9 +545,20 @@ class UltragenteCarrera(Ultragente):
                           + ". Tocadas, no dominadas: no las declares todavia.")
             if faltan_nucleo:
                 texto += ("\n\n**Del nucleo del rol aun te faltara:** "
-                          + ", ".join(nombre_fam[f] for f in faltan_nucleo)
-                          + ". El catalogo gratuito no lo cubre en estas horas: es "
-                          "lo que tiene que cubrir el proyecto de portafolio.")
+                          + ", ".join(nombre_fam[f] for f in faltan_nucleo) + ".")
+                siguientes, sin_catalogo = lo_que_sigue(faltan_nucleo, pasos, cands,
+                                                         dominio_final)
+                if siguientes:
+                    texto += (f" El catalogo gratuito SI lo tiene, pero no cupo en los "
+                              f"{len(pasos)} pasos del plan. Lo siguiente: "
+                              + "; ".join(f"{c['nombre']} ({c['horas']:g} h, {c['nivel']}"
+                                          + (", despues de su requisito"
+                                             if c["requiere"] else "") + ")"
+                                          for c in siguientes) + ".")
+                if sin_catalogo:
+                    texto += (" " + ", ".join(nombre_fam[f] for f in sin_catalogo)
+                              + ": el catalogo gratuito no lo cubre; es lo que tiene que "
+                              "cubrir el proyecto de portafolio.")
             inf.seccion("Al terminar el plan", texto)
 
         nombre_meta = {"promedio": "el promedio", "10%": "el 10% de arriba",

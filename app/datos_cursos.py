@@ -20,15 +20,20 @@ SOC practico ni de seguridad de IA.
 
 Ampliado otra vez el 9-dic-2026 (noche) con 4 entradas para el ULTRAGENTE del
 10%: EF SET (certificado de ingles gratis), CyberDefenders y Blue Team Labs
-Online (laboratorios SOC gratis) y Networking Basics de Cisco.
+Online (laboratorios SOC gratis) y Networking Basics de Cisco. Y con 3 mas para
+el hueco que el plan de SOC decia que el catalogo no cubria (sistemas
+operativos y EDR): Linux Unhatched, Introduction to Linux (LFS101) y la ruta
+SC-200 de Microsoft Learn en espanol (Defender XDR y para punto de conexion).
 
-Tres campos que no son del curso sino de COMO se usa:
+Campos que no son del curso sino de COMO se usa:
   practicas      las practicas del 10% (`ultragentes/conocimiento.PRACTICAS_10`)
                  donde este recurso sirve de "donde": los habitos que reserva el
                  plan de Carrera lo citan con su URL.
   roles          si solo sirve a ciertos roles (claves de ROLES); sin el, a todos.
   solo_certifica certifica lo que ya sabes y no ensena (EF SET): el plan de
                  estudio no lo cuenta como curso.
+  requiere_cursos  nombres de entradas de este catalogo que el proveedor pide
+                 antes: el plan de Carrera no propone este curso antes que ellas.
 
 Cambios del mundo que este catalogo ya refleja (comprobados el 9-dic-2026):
   - ISC2 Certified in Cybersecurity (CC): el programa "One Million" con curso
@@ -492,7 +497,10 @@ CATALOGO = [
         "url": "https://learn.microsoft.com/es-mx/training/paths/describe-concepts-of-security-compliance-identity/",
         "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
         "credencial": "",
-        "convocatoria": "permanente", "duracion": "2 modulos, nivel principiante",
+        # Las horas, de la API publica del catalogo de Microsoft Learn
+        # (duration_in_minutes: 97); con "2 modulos" el plan suponia 20 h.
+        "convocatoria": "permanente",
+        "duracion": "97 minutos (2 modulos) segun el catalogo de Microsoft Learn",
         "idioma": "espanol",
         "descripcion": "Ruta gratuita en espanol: conceptos de seguridad y "
                        "cumplimiento, y gestion de identidades y accesos (Entra ID). "
@@ -646,6 +654,95 @@ CATALOGO = [
                        "comprobarlos al inscribirse.",
         "por_que": "Redes es la base para leer trafico y alertas en un SOC, y es el paso "
                    "previo a 'Network Defense', que ya esta en el catalogo.",
+        "comprobado": "2026-12-09",
+    },
+    # ------------------------------------------------------------------
+    # El hueco de SOC que el plan de Carrera decia en voz alta (9-dic-2026):
+    # "Del nucleo del rol aun te faltara: Sistemas operativos y hardening,
+    # EDR / XDR y seguridad de endpoints. El catalogo gratuito no lo cubre".
+    # Endpoint Security de NetAcad quedo fuera: su pagina no deja leer sin
+    # navegador ni el nivel ni el temario, y aqui no se adivina.
+    # ------------------------------------------------------------------
+    {
+        "nombre": "Linux Unhatched",
+        "nivel": "entry",
+        "nivel_fuente": "el titulo de la pagina: 'A Free 8-Hour Course Covering the Basics'",
+        "institucion": "Cisco Networking Academy",
+        "url": "https://www.netacad.com/courses/linux-unhatched",
+        "area": "general", "modalidad": "linea", "gratis": "total",
+        "credencial": "",
+        "convocatoria": "permanente",
+        "duracion": "8 horas (lo dice el titulo de la pagina)",
+        "idioma": "ingles",
+        "descripcion": "Introduccion paso a paso a Linux, el sistema operativo de codigo "
+                       "abierto. Titulo de la pagina: 'Linux Unhatched: A Free 8-Hour Course "
+                       "Covering the Basics'. El temario y la insignia no se pudieron leer "
+                       "sin navegador: comprobarlos al inscribirse.",
+        "por_que": "La entrada mas corta a Linux: ocho horas y con la misma cuenta de "
+                   "NetAcad que Networking Basics y Network Defense.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "Introduction to Linux (LFS101)",
+        "nivel": "entry",
+        "nivel_fuente": "la pagina dice 'Experience Level: Beginner'",
+        "institucion": "Linux Foundation",
+        "url": "https://training.linuxfoundation.org/training/introduction-to-linux/",
+        "area": "general", "modalidad": "linea", "gratis": "total",
+        "credencial": "Insignia digital de la Linux Foundation (la pagina: 'Digital Badge')",
+        "convocatoria": "permanente",
+        "duracion": "60 horas de material, a tu ritmo; 90 dias de acceso",
+        "idioma": "ingles",
+        "descripcion": "Linux con interfaz grafica y linea de comandos en las principales "
+                       "familias de distribuciones: navegacion, configuracion del sistema, "
+                       "comandos basicos y aplicaciones comunes, las herramientas del dia a "
+                       "dia de un administrador de sistemas Linux. La pagina: '$0', "
+                       "'Hands-on Labs & Assignments', '90 Days of Access to Online Course'. "
+                       "Hay version en espanol (Introduccion a Linux, LF-UPV-101x): gratis en "
+                       "modo auditoria 14 semanas, pero su certificado es de pago.",
+        "por_que": "Sistemas operativos es nucleo de SOC y el plan de Carrera decia que el "
+                   "catalogo gratis no lo cubria. Este lo cubre, con insignia incluida.",
+        "comprobado": "2026-12-09",
+    },
+    {
+        "nombre": "Microsoft Learn — SC-200: Defender XDR y Defender para punto de conexion",
+        # La ruta de XDR pide "conocimientos basicos de los productos de
+        # identidad, cumplimiento normativo y seguridad de Microsoft": es la
+        # ruta de SC-900 de este catalogo, y el plan la pone antes.
+        "requiere_cursos": ["Introduccion a los conceptos de seguridad, cumplimiento e "
+                            "identidad"],
+        "nivel": "medium",
+        "nivel_fuente": "Microsoft Learn: 'Nivel Intermedio' en las dos rutas",
+        "institucion": "Microsoft Learn",
+        "url": "https://learn.microsoft.com/es-mx/training/paths/"
+               "sc-200-mitigate-threats-using-microsoft-365-defender/",
+        "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
+        "costo_examen": "el examen SC-200 es de pago; aprender no",
+        "credencial": "",
+        "convocatoria": "permanente",
+        # Las horas, de la API publica del catalogo de Microsoft Learn
+        # (duration_in_minutes: 366 y 349); la pagina las calcula con JavaScript.
+        "duracion": "12 horas: 366 + 349 minutos segun el catalogo de Microsoft Learn; "
+                    "15 modulos",
+        "idioma": "espanol",
+        "descripcion": "Dos rutas oficiales en espanol, en este orden. 1) Mitigacion de "
+                       "amenazas mediante Microsoft Defender XDR (6 modulos): incidentes en el "
+                       "portal de Microsoft Defender, correccion de amenazas y phishing con "
+                       "Defender para Office 365, Entra ID Protection, Defender for Identity y "
+                       "Defender for Cloud Apps (CASB). 2) Mitigacion de amenazas mediante "
+                       "Microsoft Defender para punto de conexion (EDR, 9 modulos, "
+                       "https://learn.microsoft.com/es-mx/training/paths/sc-200-mitigate-"
+                       "threats-using-microsoft-defender-for-endpoint/): incorporar "
+                       "dispositivos, mejoras de seguridad de Windows con reduccion de la "
+                       "superficie expuesta a ataques (hardening), investigaciones de "
+                       "dispositivos con analisis forense, contencion, respuestas automaticas, "
+                       "alertas y detecciones. Pide bases de identidad, cumplimiento y "
+                       "seguridad de Microsoft (la ruta SC-900 de este catalogo), de Microsoft "
+                       "365 y de Windows 10/11. Las dos se alinean con el examen SC-200. "
+                       "Preguntas frecuentes de Microsoft Learn: 'El aprendizaje en Microsoft "
+                       "Learn es totalmente gratuito'.",
+        "por_que": "EDR es nucleo de SOC y el catalogo gratis no lo cubria. En espanol, y "
+                   "con el mismo temario del examen de analista SOC de Microsoft, sin pagarlo.",
         "comprobado": "2026-12-09",
     },
 ]

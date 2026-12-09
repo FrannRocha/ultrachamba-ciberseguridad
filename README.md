@@ -60,13 +60,20 @@ candidaturas.
 - Cursos y becas gratuitos (`app/cursos.py`, `app/fuentes_cursos.py`,
   `app/formacion.py`) puntuados contra lo que piden las vacantes de tu base, no
   por prestigio de marca.
-- Catálogo comprobado a mano (`app/datos_cursos.py`, 37 entradas, cada URL
+- Catálogo comprobado a mano (`app/datos_cursos.py`, 40 entradas, cada URL
   abierta con una petición real y fechada) y **clasificado por nivel**:
   `entry` (sin requisitos), `medium` (pide bases del área) y `advanced`. El
   panel filtra por nivel.
 - Cada recurso dice también **para qué práctica del 10% sirve** (`practicas`:
   laboratorios, CTF, inglés…) y, si es de un rol, de cuál (`roles`). Así los
   hábitos del 10% llegan con un lugar donde hacerlos gratis (ver abajo).
+- Para el hueco de SOC que el plan señalaba (sistemas operativos y EDR):
+  Linux Unhatched (Cisco, 8 h), Introduction to Linux (LFS101, Linux
+  Foundation, con insignia) y la ruta SC-200 de Microsoft Learn **en español**
+  (Defender XDR y Defender para punto de conexión, 12 h). Las horas de las
+  rutas de Microsoft salen de la API pública de su catálogo.
+- Si el proveedor pide otro curso antes (`requiere_cursos`), el plan no lo
+  propone antes. Ejemplo: la ruta SC-200 va después de la de SC-900.
 
 **ULTRAGENTES — agentes ultra especializados** (`app/ultragentes/`)
 
@@ -82,7 +89,7 @@ sabe** (muestra chica, precio sin comprobar) y el método.
 | `roles` | ¿A qué puesto de entrada apuntar? Demanda por rol (título del anuncio) × encaje con tu núcleo de habilidades. |
 | `brechas` | ¿Qué te falta? Cobertura vacante por vacante y "si aprendes X, desbloqueas N vacantes". |
 | `certificaciones` | ¿Qué certificación da más mercado por hora y por dólar? Por nombre y por temario, con precio, fuente y fecha de comprobación. |
-| `carrera` | **El plan de carrera**: orquesta a los cuatro y arma fases (0-3, 3-6, 6-12 meses) con el antes y después de cada paso, respetando presupuesto, requisitos, nivel y horas. Reserva horas para los hábitos del 10% que te faltan. |
+| `carrera` | **El plan de carrera**: orquesta a los cuatro y arma fases (0-3, 3-6, 6-12 meses) con el antes y después de cada paso, respetando presupuesto, requisitos (también entre cursos), nivel y horas. El temario gratis de una certificación que no puedes pagar sí entra (sin la credencial). Si algo del núcleo del rol no cabe en los pasos, nombra el curso gratis que sigue. Reserva horas para los hábitos del 10% que te faltan. |
 | `elite` | **¿Qué hace el 10% de arriba, y cómo vas tú frente a ellos?** Práctica por práctica (laboratorios, CTF, escribir, GitHub, certificación, inglés, comunidad, hallazgos), tu escalón según tus **pruebas**, lo que los anuncios piden como prueba (medido) y tu trayectoria en el tiempo. |
 
 **El ULTRAGENTE del 10%.** Pediste compararte con el 10% bueno, no con gente
@@ -406,7 +413,8 @@ python app/test_analisis.py    # scoring de extremo a extremo
 python app/test_fantasma.py    # detector de vacantes fantasma (crea la base)
 python app/test_formacion.py   # elegibilidad de cursos y ciclo de inscripcion (copia de la base)
 python app/test_ultragentes.py # estadistica, vocabulario y planificador de los
-                               # ULTRAGENTES, con vacantes sinteticas
+                               # ULTRAGENTES (horas del catalogo, requisitos entre
+                               # cursos), con vacantes sinteticas y base temporal
 python app/test_elite.py       # el ULTRAGENTE del 10%: regla de prueba, escalones,
                                # habitos que reserva Carrera, donde hacerlos gratis,
                                # trayectoria y skill

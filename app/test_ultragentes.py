@@ -7,13 +7,16 @@ valores conocidos, el vocabulario con sus trampas ("go-to-market" no es Go,
 "IDs" no es un IDS) y el planificador con sus reglas duras: con presupuesto
 cero no se elige nada de pago, y no se salta un requisito.
 
-Todo con vacantes SINTETICAS: no toca la base ni sale a internet.
+Todo con vacantes SINTETICAS y una base temporal vacia: el planificador lee el
+catalogo escrito a mano (datos_cursos.py), no lo que tengas cargado en tu base.
+No toca tu base ni sale a internet.
 
     python app/test_ultragentes.py
 """
 from __future__ import annotations
 
 import sys
+import tempfile
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -23,6 +26,13 @@ try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except (AttributeError, ValueError):
     pass
+
+import almacen                                                      # noqa: E402
+
+# La base temporal ANTES de que nada la abra. Antes estas pruebas leian tu base
+# real (los candidatos salen de `cursos.consultar()`), asi que su resultado
+# dependia de cuando corriste `cursos.py --cargar` por ultima vez.
+almacen.BD = Path(tempfile.mkdtemp()) / "prueba_ultragentes.db"
 
 import ultragentes                                                  # noqa: E402
 from nucleo import normalizar                                       # noqa: E402
@@ -242,6 +252,97 @@ caso("CONTROL: un curso que el proveedor dice 'para principiantes' es entry",
 
 caso("CONTROL: con 0 USD no se elige algo de 300 USD aunque sea lo unico",
      planificar(obj, set(), caro, presupuesto=0, horas_totales=500, proba={}), [])
+
+# ---------------------------------------------------------------------------
+# HORAS DE VERDAD: el plan elige por hora, asi que leerlas mal es elegir mal
+# ---------------------------------------------------------------------------
+caso("'30+ horas' -> 30 (era el supuesto de 20)", _horas_de("30+ horas la ruta"), 30.0)
+caso("'1h39m' -> 1.65 (era 1)", _horas_de("1h39m, 7 lecciones"), 1.65)
+caso("'97 minutos' -> 1.62 (era 20)", _horas_de("97 minutos (2 modulos)"), 1.62)
+caso("las partes con '+' se suman: 20 min + 4 h + 10 h = 14.33 (era 4)",
+     _horas_de("20 minutos + 4 horas + 10 horas"), 14.33)
+caso("CONTROL: el '+' de un desglose en minutos no vuelve a sumar las horas",
+     _horas_de("12 horas: 366 + 349 minutos"), 12.0)
+caso("CONTROL: 'meses' no son minutos", _horas_de("5 meses, con ingles"), 20.0)
+caso("CONTROL: 'una hora: 50 minutos o 90' sigue siendo una hora",
+     _horas_de("1 hora: 50 minutos (lectura) o 90 (todo)"), 1.0)
+caso("todo el catalogo tiene entre 1 y 200 horas (ni cero ni absurdas)",
+     [c["nombre"] for c in CATALOGO if not 1 <= _horas_de(c.get("duracion")) <= 200], [])
+
+# ---------------------------------------------------------------------------
+# EL TEMARIO GRATIS DE UNA CERTIFICACION QUE NO PUEDES PAGAR
+# ---------------------------------------------------------------------------
+# Hasta el 9-dic-2026, un curso que nombraba una certificacion se tiraba
+# siempre, "para no repetir". Con 0 USD eso tiraba la ruta en espanol de
+# SC-900 (gratis del todo) porque su EXAMEN cuesta 99 USD.
+ruta900 = "Introduccion a los conceptos de seguridad, cumplimiento e identidad (Microsoft Learn)"
+c0, _ = candidatos(set(), presupuesto=0)
+nombres0 = {c["nombre"] for c in c0}
+caso("con 0 USD, la ruta gratis de SC-900 SI es candidata", ruta900 in nombres0, True)
+c_pago, _ = candidatos(set(), presupuesto=1000)
+caso("CONTROL: si puedes pagar SC-900, la certificacion cubre su temario y la ruta no se "
+     "repite", (ruta900 in {c["nombre"] for c in c_pago},
+                "cert:ms_sc900" in {c["id"] for c in c_pago}), (False, True))
+caso("CONTROL: si ya tienes SC-900, su ruta tampoco",
+     ruta900 in {c["nombre"] for c in candidatos({"ms_sc900"}, presupuesto=0)[0]}, False)
+caso("el material de AZ-900 entra como curso SIN credencial (el examen se paga)",
+     [(c["tipo"], c["credencial"]) for c in c0
+      if c["nombre"].startswith("Microsoft Learn — AZ-900")], [("curso", False)])
+
+# El hueco que el plan de SOC decia en voz alta: sistemas operativos y EDR.
+lfs = next((c for c in c0 if c["nombre"].startswith("Introduction to Linux (LFS101)")), None)
+sc200 = next((c for c in c0 if "SC-200" in c["nombre"]), None)
+r900 = next((c for c in c0 if c["nombre"] == ruta900), None)
+caso("LFS101 ensena sistemas operativos, con insignia (credencial)",
+     lfs is not None and "sistemas" in lfs["cubre"] and lfs["credencial"], True)
+caso("la ruta SC-200 ensena EDR", sc200 is not None and "edr" in sc200["cubre"], True)
+caso("...y pide antes la de SC-900 (requiere_cursos del catalogo)",
+     sc200 is not None and r900 is not None and sc200["requiere"] == [r900["id"]], True)
+
+# El previo, en el planificador. Sintetico: 'previo' ensena sistemas y
+# 'despues' (EDR) lo pide.
+from ultragentes.base import aporte   # noqa: E402
+
+
+def curso(cid, cubre, horas, requiere=()):
+    c = {"id": cid, "nombre": cid, "tipo": "curso", "cubre": set(cubre), "horas": horas,
+         "costo": 0.0, "url": None, "requiere": list(requiere), "credencial": False,
+         "menciones": [], "nivel": "entry"}
+    c["aporte"] = aporte(c["cubre"], c["horas"])
+    return c
+
+
+previo = curso("curso:previo", {"sistemas"}, 4.0)
+despues = curso("curso:despues", {"edr"}, 12.0, ["curso:previo"])
+obj_soc = Objetivo([], ROLES["soc"])
+caso("un curso con previo va DESPUES del previo",
+     [p["id"] for p in planificar(obj_soc, set(), [despues, previo], presupuesto=0,
+                                  horas_totales=500, proba={})],
+     ["curso:previo", "curso:despues"])
+caso("si ya dominas lo que ensena el previo, no se te pide repetirlo",
+     [p["id"] for p in planificar(obj_soc, {"sistemas"}, [despues, previo], presupuesto=0,
+                                  horas_totales=500, proba={})], ["curso:despues"])
+caso("CONTROL: sin el previo entre los candidatos, el planificador no se lo salta",
+     planificar(obj_soc, set(), [despues], presupuesto=0, horas_totales=500, proba={}), [])
+cert_a = {**curso("cert:a", {"sistemas"}, 4.0), "tipo": "certificacion"}
+cert_b = {**curso("cert:b", {"edr"}, 12.0, ["cert:a"]), "tipo": "certificacion"}
+caso("CONTROL: una CERTIFICACION previa se exige aunque sepas lo que ensena (es un papel)",
+     planificar(obj_soc, {"sistemas"}, [cert_b, cert_a], presupuesto=0, horas_totales=500,
+                proba={}), [])
+
+# Lo que no cupo: el informe lo nombra en vez de decir que el catalogo no lo tiene.
+from ultragentes.carrera import lo_que_sigue   # noqa: E402
+corto = curso("curso:corto", {"sistemas", "edr", "nube"}, 3.0)
+largo = curso("curso:largo", {"sistemas"}, 60.0)
+caso("lo que no cupo se nombra si hay un candidato; si no, se dice que no hay",
+     tuple([c["id"] for c in x] if i == 0 else x for i, x in
+           enumerate(lo_que_sigue(["edr", "iam"], [], [despues], {}))),
+     (["curso:despues"], ["iam"]))
+caso("se nombra el que mas cierra el hueco, no el mas corto",
+     [c["id"] for c in lo_que_sigue(["sistemas"], [], [corto, largo], {})[0]], ["curso:largo"])
+caso("CONTROL: lo que ya esta en el plan no se vuelve a nombrar",
+     [c["id"] for c in lo_que_sigue(["sistemas"], [largo], [corto, largo], {})[0]],
+     ["curso:corto"])
 
 # ---------------------------------------------------------------------------
 # DOMINIO: un curso de una hora no da una familia entera (fallo del 9-dic-2026)
