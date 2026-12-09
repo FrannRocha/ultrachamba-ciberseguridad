@@ -60,6 +60,33 @@ candidaturas.
 - Cursos y becas gratuitos (`app/cursos.py`, `app/fuentes_cursos.py`,
   `app/formacion.py`) puntuados contra lo que piden las vacantes de tu base, no
   por prestigio de marca.
+- Catálogo comprobado a mano (`app/datos_cursos.py`, 33 entradas, cada URL
+  abierta con una petición real y fechada) y **clasificado por nivel**:
+  `entry` (sin requisitos), `medium` (pide bases del área) y `advanced`. El
+  panel filtra por nivel.
+
+**ULTRAGENTES — agentes ultra especializados** (`app/ultragentes/`)
+
+Cada ULTRAGENTE contesta **una sola pregunta** de tu carrera y la contesta
+**midiendo tu base de vacantes**, no opinando: sin internet y sin modelos de
+lenguaje, con cada cifra reproducible con una consulta. Todos entregan el mismo
+informe: titular, tablas de evidencia, recomendaciones, **lo que el agente no
+sabe** (muestra chica, precio sin comprobar) y el método.
+
+| Agente | Pregunta que contesta |
+|---|---|
+| `mercado` | ¿Qué habilidades pide tu segmento y **con qué probabilidad**? Intervalo de Wilson al 95% y tendencia de los últimos 30 días (prueba z). |
+| `roles` | ¿A qué puesto de entrada apuntar? Demanda por rol (título del anuncio) × encaje con tu núcleo de habilidades. |
+| `brechas` | ¿Qué te falta? Cobertura vacante por vacante y "si aprendes X, desbloqueas N vacantes". |
+| `certificaciones` | ¿Qué certificación da más mercado por hora y por dólar? Por nombre y por temario, con precio, fuente y fecha de comprobación. |
+| `carrera` | **El plan de carrera**: orquesta a los cuatro y arma fases (0-3, 3-6, 6-12 meses) con el antes y después de cada paso, respetando presupuesto, requisitos, nivel y horas. |
+
+El conocimiento que no se puede contar (precios, temarios, horas) vive en
+`app/ultragentes/conocimiento.py` con su fuente y su fecha. Ejemplo de por qué:
+el ISC2 *Certified in Cybersecurity* tuvo examen gratis cuatro años y **cerró
+el programa el 20 de mayo de 2026**; el agente lo sabe y no te lo recomienda
+como gratis. Presupuesto, horas por semana y rol objetivo se ajustan en
+`PLAN_CARRERA` de `app/perfil.py` (por defecto: 0 USD, 8 h/semana, 12 meses).
 
 **Integraciones opcionales (desactivadas por defecto)**
 - Gmail (`app/correo_gmail.py`): deja borradores; leer y enviar exigen permisos
@@ -124,7 +151,10 @@ No hace falta crear `app/datos/`: el código la crea sola al arrancar.
 - `POSTULACION`: las respuestas que piden los formularios de las bolsas. Lo que
   dejes en `None` **no se inventa**: el sistema para y te lo pregunta.
 - `LOGROS`, `CERTIFICACIONES`, `COMPETENCIAS`: solo lo que puedas sostener en
-  una entrevista.
+  una entrevista. Los ULTRAGENTES miden tu cobertura con esto: lo que no
+  declares, no lo cuentan.
+- `PLAN_CARRERA`: presupuesto en USD, horas de estudio por semana, horizonte
+  en meses y rol objetivo (o `None` para que lo elija el ULTRAGENTE de Roles).
 - El resto del archivo (`HABILIDADES`, `AREA_*`, `NIVEL_*`, geografía) **no es
   personal**: es el vocabulario del clasificador. Tócalo solo si quieres afinar
   el criterio.
@@ -169,6 +199,12 @@ python app/generar_todo.py    # regenera dashboard y bóveda
 python app/salud.py           # comprobaciones de integridad de los datos
 python app/cursos.py --cargar # carga el catalogo de cursos comprobado a mano
                               # (el ciclo diario ya lo hace en el paso "formacion")
+
+# ULTRAGENTES (tambien en el panel, pestana "Ultragentes")
+python app/ultra.py                  # lista los agentes y su pregunta
+python app/ultra.py carrera          # tu plan de carrera, en Markdown
+python app/ultra.py mercado --json   # probabilidad de demanda, en JSON
+python app/ultra.py todos --guardar  # los cinco, en app/datos/ultragentes/
 ```
 
 En Windows hay dos atajos: `ciclo-diario.bat` (el ciclo del día) y
@@ -214,6 +250,8 @@ python app/test_modulos.py     # clasificador de dominio, geo y experiencia
 python app/test_analisis.py    # scoring de extremo a extremo
 python app/test_fantasma.py    # detector de vacantes fantasma (crea la base)
 python app/test_formacion.py   # elegibilidad de cursos (crea la base)
+python app/test_ultragentes.py # estadistica, vocabulario y planificador de los
+                               # ULTRAGENTES, con vacantes sinteticas
 python app/test_indeed.py      # sin INDEED_API_KEY dice «NO EJECUTADO» y sale con 0;
                                # CON clave hace peticiones REALES a Indeed
 ```
