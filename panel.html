@@ -237,6 +237,24 @@ footer code{background:rgba(255,255,255,.12);color:#fff;padding:2px 7px;border-r
   border-radius:8px;padding:10px 14px;margin-top:14px;font-size:12.8px;color:var(--txt2)}
 .ultra-avisos li{margin:4px 0}
 .tarjeta.ultra{border-left:3px solid var(--morado)}
+.tarjeta.ia{border-left:3px solid var(--morado-oscuro);margin-bottom:22px}
+.ia-meta{color:var(--txt2);font-size:12.5px;margin:2px 0 10px}
+.ia-sello{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800}
+.ia-sello.ok{background:#e3f6ea;color:#17613a}
+.ia-sello.mal{background:#fdecec;color:#9b1c1c}
+.ia-preg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.ia-preg input{flex:1;min-width:220px;padding:8px 10px;border:1px solid var(--borde);
+  border-radius:8px;font:inherit}
+.ia-item{margin:10px 0 12px}
+.ia-item .ia-tit{font-weight:800}
+.ia-conf{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--txt2);margin-left:6px}
+.ia-citas{list-style:none;padding-left:12px;margin:4px 0 0;font-size:12.5px;color:var(--txt2)}
+.ia-citas li{margin:3px 0}
+.ia-citas .ok{color:#17613a;font-weight:800}
+.ia-citas .mal{color:#9b1c1c;font-weight:800}
+.ia-cuando{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--morado-oscuro);margin-right:6px}
 
 /* Plan de hoy */
 .marcador{background:var(--morado-oscuro);color:#fff;border-radius:18px;
@@ -581,6 +599,128 @@ function Negritas({t}){
   return partes.map((p, i) => i % 2 ? html`<b key=${i}>${p}</b>` : p);
 }
 
+// La lectura de Claude. Los ULTRAGENTES miden; Claude lee los cinco juntos y
+// dice que significan. Cada afirmacion trae citas literales de los informes y
+// el servidor comprueba que existan: aqui se ve cuales pasaron (✓) y cuales no
+// (⚠). Ver app/ultragentes/interprete.py.
+function Citas({lista}){
+  if (!lista || !lista.length) return null;
+  return html`<ul class="ia-citas">${lista.map((e, i) => html`
+    <li key=${i}><span class=${e.verificada ? 'ok' : 'mal'}>${e.verificada ? '✓' : '⚠'}</span> <i>${e.agente}</i>: «${e.cita}»${!e.verificada && html` — ${e.motivo || 'sin comprobar'}`}</li>`)}
+  </ul>`;
+}
+
+function Interprete(){
+  const [estado, setEstado] = useState(null);
+  const [pregunta, setPregunta] = useState('');
+  const [error, setError] = useState(null);
+  const [copiado, setCopiado] = useState(false);
+
+  const cargar = () => fetch('/api/ultragentes/interpretacion').then(r => r.json())
+    .then(d => { if (d.error) setError(d.error); else setEstado(d); })
+    .catch(e => setError(String(e)));
+  useEffect(() => { cargar(); }, []);
+
+  const enCurso = estado && estado.trabajo && estado.trabajo.estado === 'en_curso';
+  // Mientras Claude lee, se pregunta cada 3 s. El servidor no se bloquea:
+  // la lectura corre en un hilo aparte.
+  useEffect(() => {
+    if (!enCurso) return;
+    const t = setInterval(cargar, 3000);
+    return () => clearInterval(t);
+  }, [enCurso]);
+
+  const interpretar = () => {
+    setError(null); setCopiado(false);
+    fetch('/api/ultragentes/interpretar', {method:'POST',
+      headers:{'Content-Type':'application/json'}, body: JSON.stringify({pregunta})})
+      .then(r => r.json())
+      .then(d => { if (d.error) setError(d.error); cargar(); })
+      .catch(e => setError(String(e)));
+  };
+
+  const conf = estado && estado.configuracion;
+  const trabajo = estado && estado.trabajo;
+  const r = estado && estado.ultima;
+  const i = r && r.interpretacion;
+  const c = r && r.comprobacion;
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(estado.markdown); setCopiado(true); }
+    catch(e) { setError('No se pudo copiar: ' + e); }
+  };
+
+  return html`
+  <div class="tarjeta ia">
+    <div class="titulo">Interpretación con Claude</div>
+    <div class="ultra-pregunta">Lee los cinco informes juntos y te dice qué significan. Cada afirmación trae citas literales de los informes, y el sistema comprueba que existan.</div>
+    ${conf && !conf.paquete && html`
+      <div class="ultra-avisos"><b>Sin conectar todavía.</b>
+        <ul>
+          <li>Instala el cliente: <code>pip install -r requirements-opcional.txt</code></li>
+          <li>Inicia sesión con <code>ant auth login</code> (o define <code>ANTHROPIC_API_KEY</code>) y reinicia el panel.</li>
+        </ul></div>`}
+    ${conf && conf.paquete && html`
+      <div class="ia-preg">
+        <input value=${pregunta} maxlength="1000" disabled=${enCurso}
+               placeholder="Pregunta opcional, p. ej. ¿me conviene más SOC o GRC?"
+               onInput=${e => setPregunta(e.target.value)}/>
+        <button class="btn" disabled=${enCurso} onClick=${interpretar}>
+          ${enCurso ? 'Claude está leyendo…' : 'Interpretar con Claude'}
+        </button>
+      </div>
+      <div class="ia-meta">Modelo ${conf.modelo} · unos 0,10–0,35 USD por lectura${!conf.credencial_detectada && html` · <b>no detecto credencial</b>: haz <code>ant auth login</code> o define ANTHROPIC_API_KEY`}</div>`}
+    ${enCurso && html`<div class="cargando">Claude está leyendo los cinco informes (uno o dos minutos). Puedes seguir usando el panel.</div>`}
+    ${trabajo && trabajo.estado === 'error' && html`<div class="error">${trabajo.error}</div>`}
+    ${error && html`<div class="error">${error}</div>`}
+    ${r && i && html`
+      <div class="ia-meta">
+        ${r.fecha.replace('T', ' ')} · ${r.modelo || r.modelo_pedido}${r.costo_usd != null && html` · ${r.costo_usd.toFixed(2)} USD`} · <span class=${'ia-sello ' + (c.citas_verificadas === c.citas ? 'ok' : 'mal')}>${c.citas_verificadas} de ${c.citas} citas comprobadas</span>
+      </div>
+      ${estado.datos_cambiaron && html`<div class="ultra-avisos">Tus datos cambiaron desde esta lectura: vuelve a interpretar para que hable de los de hoy.</div>`}
+      ${r.pregunta && html`
+        <div class="ultra-sec">Preguntaste: ${r.pregunta}</div>
+        <div class="ultra-texto">${i.respuesta}</div>`}
+      <div class="ultra-sec">En resumen</div>
+      <div class="ultra-texto">${i.resumen}</div>
+      ${(i.hallazgos || []).length > 0 && html`
+        <div class="ultra-sec">Lo que dicen los datos</div>
+        ${i.hallazgos.map((h, k) => html`
+          <div class="ia-item" key=${k}>
+            <span class="ia-tit">${h.titulo}</span><span class="ia-conf">confianza ${h.confianza}</span>
+            <div class="ultra-texto">${h.explicacion}</div>
+            <${Citas} lista=${h.evidencia}/>
+          </div>`)}`}
+      ${(i.contradicciones || []).length > 0 && html`
+        <div class="ultra-sec">Contradicciones</div>
+        ${i.contradicciones.map((x, k) => html`
+          <div class="ia-item" key=${k}>
+            <div class="ultra-texto">${x.descripcion}</div>
+            <${Citas} lista=${x.evidencia}/>
+          </div>`)}`}
+      ${(i.acciones || []).length > 0 && html`
+        <div class="ultra-sec">Qué hacer</div>
+        ${i.acciones.map((a, k) => html`
+          <div class="ia-item" key=${k}>
+            <span class="ia-cuando">${a.cuando}</span><span class="ia-tit">${a.accion}</span>
+            <div class="ultra-texto">${a.por_que}</div>
+            <${Citas} lista=${a.evidencia}/>
+          </div>`)}`}
+      ${(i.limites || []).length > 0 && html`
+        <div class="ultra-avisos"><b>Lo que estos datos no permiten concluir</b>
+          <ul>${i.limites.map((x, k) => html`<li key=${k}>${x}</li>`)}</ul></div>`}
+      ${(i.preguntas || []).length > 0 && html`
+        <div class="ultra-sec">Para afinar, Claude necesita saber</div>
+        <ul class="ultra-recos">${i.preguntas.map((x, k) => html`<li key=${k}>${x}</li>`)}</ul>`}
+      ${c.cifras_sin_respaldo && c.cifras_sin_respaldo.length > 0 && html`
+        <div class="ultra-avisos">⚠ Cifras que Claude escribió y no aparecen en ningún informe: ${c.cifras_sin_respaldo.join(', ')}. Tómalas como opinión.</div>`}
+      <div class="acciones">
+        <button class="btn" onClick=${copiar}>${copiado ? 'Copiado ✓' : 'Copiar en Markdown'}</button>
+      </div>`}
+    ${estado && !r && !enCurso && conf && conf.paquete && html`
+      <div class="ultra-texto">Todavía no hay ninguna lectura. Pulsa el botón para la primera.</div>`}
+  </div>`;
+}
+
 function Ultragentes(){
   const [lista, setLista] = useState([]);
   const [clave, setClave] = useState('carrera');
@@ -617,6 +757,7 @@ function Ultragentes(){
       certificaciones con <b>precio y fecha de comprobación</b>, y una sección que
       dice <b>lo que no sabe</b>. El de Plan de Carrera orquesta a los otros cuatro.
     </div>
+    <${Interprete}/>
     <div class="ultra-agentes">
       ${lista.map(a => html`
         <button key=${a.clave} class=${'f' + (a.clave === clave ? ' on' : '')}

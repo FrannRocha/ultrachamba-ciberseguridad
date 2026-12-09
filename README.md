@@ -94,6 +94,52 @@ Dos reglas que hacen que los números signifiquen algo:
   sobre LLM deja 2,5% de "IA y aprendizaje automático", no 100%. El plan dice,
   al final, qué podrás declarar en tu perfil y qué quedará a medias.
 
+**Interpretación con Claude** (`app/ultragentes/interprete.py`, opcional)
+
+Los cinco agentes miden; **Claude los lee juntos** y te dice qué significan:
+qué hallazgos aguantan una decisión, qué se contradice entre agentes (p. ej.
+"la IA que pide tu segmento viene de puestos de datos, no del rol SOC que te
+recomiendan"), qué no permiten concluir los datos y qué hacer esta semana,
+este mes y en tres meses. Puedes hacerle una pregunta ("¿me conviene más SOC
+o GRC?").
+
+Lo que lo hace fiable no es el modelo sino la comprobación:
+
+- La salida es **estructurada**: cada hallazgo, contradicción y acción trae
+  **citas literales** de los informes, con el agente del que salen.
+- El código **comprueba cada cita** contra el texto del informe (sin acentos
+  ni formato Markdown) y la marca ✓ o ⚠ con el motivo ("no aparece en el
+  informe", "está en el de carrera, no en el de mercado").
+- Cada **porcentaje** que escribe Claude se busca en los informes; los que no
+  aparecen se listan como "cifras sin respaldo".
+
+Se usa desde la pestaña "Ultragentes" del panel (botón *Interpretar con
+Claude*; corre en segundo plano y el panel sigue usable) o desde la terminal:
+
+```bash
+pip install -r requirements-opcional.txt
+ant auth login                      # o define ANTHROPIC_API_KEY
+python app/ultra.py interpretar
+python app/ultra.py interpretar --pregunta "¿SOC o GRC?"
+```
+
+- **Qué sale de tu ordenador:** el texto de los cinco informes (las familias
+  de habilidades que declaras, tu `PLAN_CARRERA`, títulos y empresas de
+  vacantes públicas, nombres de cursos) y tu pregunta. Antes de enviar se
+  tachan correos y teléfonos. Nada más de `perfil.py`.
+- **Cuánto cuesta:** unos 0,10–0,35 USD por lectura (modelo
+  `claude-opus-5-5`, ~7.000 tokens de entrada). El informe guarda el costo
+  real de cada una. Solo se gasta al pulsar el botón; nada lo llama solo.
+- **Modelo:** `claude-opus-5-5` con esfuerzo alto; cámbialo con la variable
+  `ULTRACHAMBA_MODELO`. Si el clasificador de seguridad de Anthropic declina
+  (el tema es ciberseguridad), la API reintenta sola con el modelo de reserva
+  que recomienda (`fallbacks: "default"`).
+- El botón del panel exige una petición JSON: otra pestaña del navegador no
+  puede lanzar una lectura (y gastar tu crédito) aunque el panel esté abierto
+  sin token.
+- La última lectura se guarda en `app/datos/ultragentes/interpretacion.json`,
+  y el panel avisa cuando tus datos cambiaron desde entonces.
+
 El conocimiento que no se puede contar (precios, temarios, horas) vive en
 `app/ultragentes/conocimiento.py` con su fuente y su fecha. Ejemplo de por qué:
 el ISC2 *Certified in Cybersecurity* tuvo examen gratis cuatro años y **cerró
@@ -221,6 +267,7 @@ python app/ultra.py                  # lista los agentes y su pregunta
 python app/ultra.py carrera          # tu plan de carrera, en Markdown
 python app/ultra.py mercado --json   # probabilidad de demanda, en JSON
 python app/ultra.py todos --guardar  # los cinco, en app/datos/ultragentes/
+python app/ultra.py interpretar      # Claude los lee juntos (opcional, de pago)
 ```
 
 En Windows hay dos atajos: `ciclo-diario.bat` (el ciclo del día) y
@@ -268,6 +315,9 @@ python app/test_fantasma.py    # detector de vacantes fantasma (crea la base)
 python app/test_formacion.py   # elegibilidad de cursos (crea la base)
 python app/test_ultragentes.py # estadistica, vocabulario y planificador de los
                                # ULTRAGENTES, con vacantes sinteticas
+python app/test_interprete.py  # la lectura de Claude SIN llamar a la API:
+                               # peticion, comprobacion de citas y cifras,
+                               # respuestas declinadas/cortadas, doble clic
 python app/test_enriquecer.py  # descripcion de la ficha (JSON-LD), que la
                                # recoleccion no la pise y el 429 de LinkedIn;
                                # base temporal y red falsa, no sale a internet

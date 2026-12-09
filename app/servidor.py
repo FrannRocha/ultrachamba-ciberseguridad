@@ -610,6 +610,20 @@ class Manejador(BaseHTTPRequestHandler):
                     "pendientes": formacion.pendientes(),
                     "en_marcha": formacion.en_marcha(),
                 })
+            if u.path == "/api/ultragentes/interpretacion":
+                # Estado de la lectura de Claude: la ultima guardada, si hay
+                # una en curso, si esta configurado, y si los datos cambiaron
+                # desde entonces (huella de los informes de ahora).
+                from ultragentes import interprete
+                ultima = interprete.ultima()
+                actual = interprete.huella(interprete.informes_de_hoy())
+                return self._responder({
+                    "configuracion": interprete.configuracion(),
+                    "trabajo": interprete.estado(),
+                    "ultima": ultima,
+                    "markdown": interprete.a_markdown(ultima) if ultima else "",
+                    "datos_cambiaron": bool(ultima) and ultima.get("huella") != actual,
+                })
             if u.path == "/api/ultragentes":
                 # Los agentes ultra especializados: cada uno contesta una
                 # pregunta de carrera midiendo la base. Ver `ultragentes/`.
@@ -685,6 +699,21 @@ class Manejador(BaseHTTPRequestHandler):
             escritas = vc.guardar_detalle(datos) if datos else 0
             return self._responder({"recibidas": len(datos), "escritas": escritas})
 
+        if u.path == "/api/ultragentes/interpretar":
+            # Esta ruta GASTA DINERO (llama a la API de Claude). Exige JSON
+            # declarado: un formulario o un `text/plain` de otra pagina no
+            # puede poner esa cabecera sin una peticion previa de CORS, y esa
+            # el servidor la rechaza (`do_OPTIONS`). Asi ninguna pestana ajena
+            # puede gastar tu credito aunque el panel este abierto sin token.
+            if "application/json" not in self.headers.get("Content-Type", ""):
+                return self._responder({"error": "se espera Content-Type: application/json"}, 415)
+            from ultragentes import interprete
+            if not interprete.configuracion()["paquete"]:
+                return self._responder({"error": "Falta el cliente de Anthropic: "
+                                        "pip install -r requirements-opcional.txt",
+                                        "codigo": "sin_paquete"}, 503)
+            return self._responder(interprete.iniciar(str(cuerpo.get("pregunta") or "")[:1000]),
+                                   202)
         if u.path == "/api/borrador":
             # Deja el correo escrito en el Gmail del usuario. El sistema NO
             # envia: crea el borrador y el pulsa Enviar. Es la diferencia
