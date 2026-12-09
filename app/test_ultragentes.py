@@ -202,7 +202,30 @@ corto = planificar(obj, set(), cands, presupuesto=0, horas_totales=1, proba={})
 caso("con 1 hora disponible, como mucho el primer paso", len(corto) <= 1, True)
 caro = [{"id": "x", "nombre": "Cara", "tipo": "certificacion", "cubre": {"nube"},
          "horas": 10.0, "costo": 300.0, "url": None, "requiere": [],
-         "credencial": True, "menciones": []}]
+         "credencial": True, "menciones": [], "nivel": "entry"}]
+from ultragentes.carrera import nivel_alcanzable   # noqa: E402
+medio = {"cubre": {"appsec", "ofensiva"}, "nivel": "medium"}
+caso("un 'medium' sin ninguna base en sus familias NO es alcanzable",
+     nivel_alcanzable(medio, {"grc"}), False)
+caso("un 'medium' con base en una de sus familias SI",
+     nivel_alcanzable(medio, {"appsec"}), True)
+caso("un 'entry' siempre", nivel_alcanzable({"cubre": {"siem"}, "nivel": "entry"}, set()), True)
+caso("'advanced' pide la mitad de lo que ensena",
+     (nivel_alcanzable({"cubre": {"a", "b"}, "nivel": "advanced"}, {"a"}),
+      nivel_alcanzable({"cubre": {"a", "b", "c"}, "nivel": "advanced"}, {"a"})), (True, False))
+solo_medio = [{"id": "m", "nombre": "Intermedio", "tipo": "curso", "cubre": {"nube"},
+               "horas": 5.0, "costo": 0.0, "url": None, "requiere": [],
+               "credencial": False, "menciones": [], "nivel": "medium"}]
+caso("CONTROL: el plan no empieza por un 'medium' de un area sin base",
+     planificar(obj, set(), solo_medio, presupuesto=0, horas_totales=500, proba={}), [])
+from datos_cursos import CATALOGO, NIVELES_CURSO   # noqa: E402
+caso("todo curso del catalogo tiene nivel valido",
+     [c["nombre"] for c in CATALOGO if c.get("nivel") not in NIVELES_CURSO], [])
+caso("toda certificacion tiene nivel valido",
+     [k for k, c in CERTIFICACIONES.items() if c.get("nivel") not in NIVELES_CURSO], [])
+caso("CONTROL: un curso que el proveedor dice 'para principiantes' es entry",
+     next(c["nivel"] for c in CATALOGO if c["nombre"] == "OverTheWire: Bandit"), "entry")
+
 caso("CONTROL: con 0 USD no se elige algo de 300 USD aunque sea lo unico",
      planificar(obj, set(), caro, presupuesto=0, horas_totales=500, proba={}), [])
 

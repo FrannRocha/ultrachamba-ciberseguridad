@@ -50,9 +50,25 @@ from __future__ import annotations
 # junior pesa mucho mas que un curso de introduccion.
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# NIVEL de cada curso (9-dic-2026). Tres valores, con un criterio que se puede
+# discutir pero no adivinar:
+#
+#   entry     sin requisitos previos: se empieza de cero.
+#   medium    pide bases: programar, redes, o haber hecho un "entry" del area.
+#   advanced  pide experiencia profesional o un "medium" del area.
+#
+# Donde el proveedor DICE el nivel en su pagina, `nivel_fuente` lo cita; en el
+# resto es una clasificacion propia por el temario. El planificador de los
+# ULTRAGENTES lo usa: no propone un "medium" de un area de la que aun no tienes
+# ninguna base.
+# ---------------------------------------------------------------------------
+NIVELES_CURSO = ("entry", "medium", "advanced")
+
 CATALOGO = [
     {
         "nombre": "OCI Foundations Associate",
+        "nivel": "entry",
         "institucion": "Oracle University",
         "url": "https://mylearn.oracle.com/ou/learning-path/become-an-oci-foundations-associate-2026/",
         "area": "nube", "modalidad": "linea", "gratis": "total",
@@ -65,6 +81,7 @@ CATALOGO = [
     },
     {
         "nombre": "OCI Architect Associate",
+        "nivel": "medium",
         "institucion": "Oracle University",
         "url": "https://mylearn.oracle.com/ou/learning-path/become-an-oci-architect-associate-2026/",
         "area": "nube", "modalidad": "linea", "gratis": "total",
@@ -77,6 +94,7 @@ CATALOGO = [
     },
     {
         "nombre": "Samsung Innovation Campus 2026 — sede Nuevo Leon",
+        "nivel": "entry",
         "institucion": "Samsung Innovation Campus (sede universitaria)",
         "url": "https://samsunginnovationcampus.udem.edu.mx/",
         "area": "ia", "modalidad": "presencial-mty", "gratis": "beca",
@@ -93,6 +111,7 @@ CATALOGO = [
     },
     {
         "nombre": "Junior Cybersecurity Analyst Career Path",
+        "nivel": "entry",
         "institucion": "Cisco Networking Academy",
         "url": "https://www.netacad.com/career-paths/cybersecurity",
         "area": "ciberseguridad", "modalidad": "linea", "gratis": "examen-pago",
@@ -107,6 +126,7 @@ CATALOGO = [
     },
     {
         "nombre": "AWS Educate",
+        "nivel": "entry",
         "institucion": "Amazon Web Services",
         "url": "https://aws.amazon.com/education/awseducate/",
         "area": "nube", "modalidad": "linea", "gratis": "total",
@@ -119,6 +139,7 @@ CATALOGO = [
     },
     {
         "nombre": "Fortinet Certified Fundamentals (FCF)",
+        "nivel": "entry",
         "institucion": "Fortinet Training Institute",
         "url": "https://training.fortinet.com/",
         "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
@@ -131,6 +152,7 @@ CATALOGO = [
     },
     {
         "nombre": "Hola IA: Mundial Inteligente",
+        "nivel": "entry",
         "institucion": "CSOFTMTY + IBM SkillsBuild + Gobierno de Nuevo Leon",
         "url": "https://csoftmty.org/hola-ia-mundial-inteligente/",
         "area": "ia", "modalidad": "linea", "gratis": "total",
@@ -144,6 +166,7 @@ CATALOGO = [
     },
     {
         "nombre": "IBM SkillsBuild",
+        "nivel": "entry",
         "institucion": "IBM",
         "url": "https://skillsbuild.org/es",
         "area": "ia", "modalidad": "linea", "gratis": "total",
@@ -155,6 +178,7 @@ CATALOGO = [
     },
     {
         "nombre": "Escuela Publica de Codigo / CPF-IA",
+        "nivel": "entry",
         "institucion": "INFOTEC - ATDT (gobierno federal), plataforma Saberes",
         "url": "https://saberes.gob.mx/cms/index.php/cfia",
         "area": "ia", "modalidad": "linea", "gratis": "total",
@@ -168,6 +192,7 @@ CATALOGO = [
     },
     {
         "nombre": "Azure for Students",
+        "nivel": "entry",
         "institucion": "Microsoft",
         "url": "https://azure.microsoft.com/es-mx/free/students/",
         "area": "nube", "modalidad": "linea", "gratis": "total",
@@ -181,6 +206,7 @@ CATALOGO = [
     },
     {
         "nombre": "MEXIA / CPFIA — vigilar la proxima convocatoria",
+        "nivel": "medium",
         "institucion": "ATDT-INFOTEC, SEP, SECIHTI, IPN, TecNM, AMITI",
         "url": "https://www.mexia.gob.mx/convocatoria/",
         "area": "nube", "modalidad": "linea", "gratis": "total",
@@ -195,6 +221,7 @@ CATALOGO = [
     },
     {
         "nombre": "Kaggle Learn",
+        "nivel": "entry",
         "institucion": "Kaggle (Google)",
         "url": "https://www.kaggle.com/learn",
         "area": "ia", "modalidad": "linea", "gratis": "total",
@@ -208,6 +235,7 @@ CATALOGO = [
     },
     {
         "nombre": "Agents Course",
+        "nivel": "medium",
         "institucion": "Hugging Face",
         "url": "https://huggingface.co/learn/agents-course",
         "area": "ia", "modalidad": "linea", "gratis": "total",
@@ -219,6 +247,7 @@ CATALOGO = [
     },
     {
         "nombre": "Microsoft Learn — AZ-900 y SC-900",
+        "nivel": "entry",
         "institucion": "Microsoft",
         "url": "https://learn.microsoft.com/es-mx/credentials/certifications/azure-fundamentals/",
         "area": "nube", "modalidad": "linea", "gratis": "examen-pago",
@@ -232,6 +261,7 @@ CATALOGO = [
     },
     {
         "nombre": "Google Cloud Skills Boost",
+        "nivel": "entry",
         "institucion": "Google Cloud",
         "url": "https://www.skills.google/",
         "area": "nube", "modalidad": "linea", "gratis": "examen-pago",
@@ -246,6 +276,7 @@ CATALOGO = [
     },
     {
         "nombre": "AWS Skill Builder — Cloud Practitioner",
+        "nivel": "entry",
         "institucion": "Amazon Web Services",
         "url": "https://skillbuilder.aws/",
         "area": "nube", "modalidad": "linea", "gratis": "examen-pago",
@@ -258,6 +289,7 @@ CATALOGO = [
     },
     {
         "nombre": "TryHackMe — plan gratuito",
+        "nivel": "entry",
         "institucion": "TryHackMe",
         "url": "https://tryhackme.com/",
         "area": "ciberseguridad", "modalidad": "linea", "gratis": "examen-pago",
@@ -271,6 +303,7 @@ CATALOGO = [
     },
     {
         "nombre": "Elements of AI",
+        "nivel": "entry",
         "institucion": "Universidad de Helsinki + MinnaLearn",
         "url": "https://www.elementsofai.com/",
         "area": "ia", "modalidad": "linea", "gratis": "total",
@@ -283,6 +316,7 @@ CATALOGO = [
     },
     {
         "nombre": "OWASP Juice Shop",
+        "nivel": "medium",
         "institucion": "OWASP Foundation",
         "url": "https://owasp.org/www-project-juice-shop/",
         "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
@@ -295,6 +329,7 @@ CATALOGO = [
     },
     {
         "nombre": "Capacitate para el Empleo",
+        "nivel": "entry",
         "institucion": "Fundacion Carlos Slim",
         "url": "https://capacitatecarso.com/",
         "area": "general", "modalidad": "linea", "gratis": "total",
@@ -311,6 +346,7 @@ CATALOGO = [
     # -----------------------------------------------------------------------
     {
         "nombre": "LetsDefend — SOC Fundamentals y Phishing Email Analysis",
+        "nivel": "entry",
         "institucion": "LetsDefend (en proceso de adquisicion por Hack The Box)",
         "url": "https://letsdefend.io/",
         "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
@@ -326,6 +362,7 @@ CATALOGO = [
     },
     {
         "nombre": "Network Defense",
+        "nivel": "medium",
         "institucion": "Cisco Networking Academy",
         "url": "https://www.netacad.com/courses/network-defense",
         "area": "redes", "modalidad": "linea", "gratis": "total",
@@ -340,6 +377,7 @@ CATALOGO = [
     },
     {
         "nombre": "Introduction to Cybersecurity",
+        "nivel": "entry",
         "institucion": "Cisco Networking Academy",
         "url": "https://www.netacad.com/courses/introduction-to-cybersecurity",
         "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
@@ -354,6 +392,7 @@ CATALOGO = [
     },
     {
         "nombre": "Web Security Academy",
+        "nivel": "medium",
         "institucion": "PortSwigger",
         "url": "https://portswigger.net/web-security",
         "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
@@ -369,6 +408,8 @@ CATALOGO = [
     },
     {
         "nombre": "OverTheWire: Bandit",
+        "nivel": "entry",
+        "nivel_fuente": "la pagina dice 'aimed at absolute beginners'",
         "institucion": "OverTheWire",
         "url": "https://overthewire.org/wargames/bandit/",
         "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
@@ -382,6 +423,7 @@ CATALOGO = [
     },
     {
         "nombre": "CyLab Security Academy (antes picoCTF)",
+        "nivel": "entry",
         "institucion": "Carnegie Mellon University",
         "url": "https://cylabacademy.org",
         "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
@@ -396,6 +438,7 @@ CATALOGO = [
     },
     {
         "nombre": "Developing Secure Software (LFD121)",
+        "nivel": "medium",
         "institucion": "Linux Foundation / OpenSSF",
         "url": "https://training.linuxfoundation.org/training/developing-secure-software-lfd121/",
         "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
@@ -410,6 +453,7 @@ CATALOGO = [
     },
     {
         "nombre": "ISO 27001 Foundations Course & Certification",
+        "nivel": "entry",
         "institucion": "Advisera",
         "url": "https://advisera.com/training/iso-27001-foundations-course/",
         "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
@@ -424,6 +468,8 @@ CATALOGO = [
     },
     {
         "nombre": "Introduccion a los conceptos de seguridad, cumplimiento e identidad",
+        "nivel": "entry",
+        "nivel_fuente": "Microsoft Learn: 'Nivel Principiante'",
         "institucion": "Microsoft Learn",
         "url": "https://learn.microsoft.com/es-mx/training/paths/describe-concepts-of-security-compliance-identity/",
         "area": "ciberseguridad", "modalidad": "linea", "gratis": "total",
@@ -439,6 +485,8 @@ CATALOGO = [
     },
     {
         "nombre": "Red Teaming LLM Applications",
+        "nivel": "entry",
+        "nivel_fuente": "DeepLearning.AI: 'Beginner'",
         "institucion": "DeepLearning.AI (con Giskard)",
         "url": "https://www.deeplearning.ai/courses/red-teaming-llm-applications",
         "area": "ia", "modalidad": "linea", "gratis": "examen-pago",
@@ -455,6 +503,7 @@ CATALOGO = [
     },
     {
         "nombre": "Agent Breaker (antes Gandalf)",
+        "nivel": "medium",
         "institucion": "Lakera",
         "url": "https://play.lakera.ai/agent-breaker",
         "area": "ia", "modalidad": "linea", "gratis": "total",
@@ -468,6 +517,7 @@ CATALOGO = [
     },
     {
         "nombre": "OWASP Top 10 para LLM y Top 10 Agentico 2026",
+        "nivel": "medium",
         "institucion": "OWASP Gen AI Security Project",
         "url": "https://genai.owasp.org/",
         "area": "ia", "modalidad": "linea", "gratis": "total",
@@ -483,6 +533,7 @@ CATALOGO = [
     },
     {
         "nombre": "LLM Course",
+        "nivel": "medium",
         "institucion": "Hugging Face",
         "url": "https://huggingface.co/learn/llm-course",
         "area": "ia", "modalidad": "linea", "gratis": "total",

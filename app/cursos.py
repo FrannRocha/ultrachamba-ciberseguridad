@@ -195,7 +195,8 @@ def guardar(cursos: list[dict]) -> int:
     ahora = ahora_iso()
     campos = ["id", "nombre", "institucion", "url", "area", "modalidad", "gratis",
               "costo_examen", "credencial", "convocatoria", "cierra", "duracion",
-              "idioma", "descripcion", "por_que", "score", "motivos", "brecha"]
+              "idioma", "descripcion", "por_que", "score", "motivos", "brecha",
+              "nivel", "nivel_fuente"]
     with conexion() as con:
         for entrada in cursos:
             c = puntuar(entrada)
@@ -320,7 +321,7 @@ def verificar(limite: int = 100) -> dict:
 
 
 def consultar(area: str | None = None, solo_gratis: bool = False,
-              solo_abiertos: bool = False) -> list[dict]:
+              solo_abiertos: bool = False, nivel: str | None = None) -> list[dict]:
     # Solo lo que esta en el catalogo: lo que trae el vigilante entra como
     # `candidato` y no se publica hasta que el usuario lo acepta, y lo
     # descartado no vuelve. Antes esta consulta lo mezclaba todo.
@@ -333,6 +334,9 @@ def consultar(area: str | None = None, solo_gratis: bool = False,
         args.append(area)
     if solo_gratis:
         condiciones.append("gratis = 'total'")
+    if nivel:
+        condiciones.append("nivel = ?")
+        args.append(nivel)
     if solo_abiertos:
         condiciones.append("(convocatoria != 'cerrada' OR convocatoria IS NULL)")
     with conexion() as con:
@@ -359,7 +363,10 @@ def resumen() -> dict:
                    SUM(CASE WHEN gratis='total' THEN 1 ELSE 0 END) gratis_total,
                    SUM(CASE WHEN credencial IS NOT NULL AND credencial != ''
                             THEN 1 ELSE 0 END) con_credencial,
-                   SUM(CASE WHEN brecha LIKE '%nube%' THEN 1 ELSE 0 END) de_nube
+                   SUM(CASE WHEN brecha LIKE '%nube%' THEN 1 ELSE 0 END) de_nube,
+                   SUM(CASE WHEN nivel='entry' THEN 1 ELSE 0 END) nivel_entry,
+                   SUM(CASE WHEN nivel='medium' THEN 1 ELSE 0 END) nivel_medium,
+                   SUM(CASE WHEN nivel='advanced' THEN 1 ELSE 0 END) nivel_advanced
             FROM cursos WHERE (ver_estado IS NULL OR ver_estado != 'cerrada')
               AND (estado_revision IS NULL OR estado_revision = 'aceptado')
               AND descartado_motivo IS NULL
@@ -390,5 +397,6 @@ if __name__ == "__main__":
         urgencia = ""
         if c["dias_para_cerrar"] is not None and 0 <= c["dias_para_cerrar"] <= 30:
             urgencia = f"  <- cierra en {c['dias_para_cerrar']} dias"
-        print(f"  {c['score']:5.1f} | {(c['area'] or ''):14} | {c['nombre'][:44]:44} "
+        print(f"  {c['score']:5.1f} | {(c.get('nivel') or '?'):8} | {(c['area'] or ''):14} "
+              f"| {c['nombre'][:44]:44} "
               f"| {(c['institucion'] or '')[:20]:20}{urgencia}")

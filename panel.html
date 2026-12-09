@@ -194,6 +194,11 @@ footer code{background:rgba(255,255,255,.12);color:#fff;padding:2px 7px;border-r
   font-family:var(--texto); font-size:.74rem; font-weight:400;
   color:var(--txt2); letter-spacing:0; margin-left:10px; text-transform:none; }
 .tarjeta.curso{ border-left:3px solid var(--info); }
+/* Nivel del curso: entry / medium / advanced */
+.tag.nivel{font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:10.5px}
+.tag.nivel-entry{background:#DCFCE7;color:#166534;border-color:#86EFAC}
+.tag.nivel-medium{background:#FEF3C7;color:#92400E;border-color:#FCD34D}
+.tag.nivel-advanced{background:#FEE2E2;color:#991B1B;border-color:#FCA5A5}
 .porque-corto{ font-size:.88rem; color:var(--txt2); margin:4px 0 10px; }
 
 /* Pestañas: vacantes y formacion son dos trabajos distintos, no una lista */
@@ -486,6 +491,8 @@ function Curso({c}){
                hacia que leyera v.verificacion sobre undefined y React
                desmontaba el bloque entero sin pintar una sola tarjeta. Los
                cursos llevan sus propias etiquetas. */''}
+          ${c.nivel && html`<span class=${'tag nivel nivel-' + c.nivel}
+                                  title=${c.nivel_fuente || 'clasificación propia por el temario'}>${c.nivel}</span>`}
           <span class="tag">${c.area}</span>
           <span class=${'tag ' + costo[1]}>${costo[0]}</span>
           ${c.credencial && html`<span class="tag ok" title=${c.credencial}>🎓 deja credencial</span>`}
@@ -513,36 +520,54 @@ function Cursos(){
   const [datos, setDatos] = useState({cursos:[], resumen:{}});
 
   const [soloGratis, setSoloGratis] = useState(false);
+  // Nivel: entry (sin requisitos), medium (pide bases), advanced.
+  const [nivel, setNivel] = useState('');
 
   useEffect(() => {
-    fetch('/api/cursos' + (soloGratis ? '?solo_gratis=1' : ''))
+    const p = new URLSearchParams();
+    if (soloGratis) p.set('solo_gratis', '1');
+    if (nivel) p.set('nivel', nivel);
+    fetch('/api/cursos' + (p.toString() ? '?' + p : ''))
       .then(r => r.json()).then(setDatos).catch(() => {});
-  }, [soloGratis]);
+  }, [soloGratis, nivel]);
 
-  if(!datos.cursos.length) return null;
   const r = datos.resumen || {};
+  if(!datos.cursos.length && !nivel && !soloGratis) return html`
+    <div class="vacio"><b>Sin cursos en la base</b>
+      Carga el catálogo comprobado con <code>python app/cursos.py --cargar</code>
+      (el ciclo diario ya lo hace).</div>`;
 
   return html`
   <div class="bloque-cursos">
     <div class="seccion">
       Formación gratuita para cerrar tus brechas
       <span class="sub-seccion">
-        ${r.total} cursos · ${r.gratis_total} totalmente gratis · ${r.de_nube} de nube
+        ${r.total} cursos · ${r.nivel_entry || 0} entry · ${r.nivel_medium || 0} medium
+        · ${r.gratis_total} totalmente gratis
       </span>
     </div>
     <div class="intro-cursos">
-      Ordenados por lo que <b>de verdad piden las vacantes de tu base</b>, no por
-      prestigio de la marca. La nube aparece en el <b>21,6%</b> de las vacantes
-      junior y es tu mayor hueco, así que pesa más que ninguna otra área. Un
-      curso que repite lo que ya sabes baja de puesto.
+      Ordenados por lo que <b>piden las vacantes</b>, no por prestigio de la
+      marca, y clasificados por nivel: <b>entry</b> se empieza de cero; <b>medium</b>
+      pide bases del área (programar, redes o un entry previo). Un curso que
+      repite lo que ya sabes baja de puesto. Para saber qué pide <i>tu</i> mercado
+      y en qué orden estudiar, abre la pestaña <b>Ultragentes</b>.
     </div>
     <div class="fila" style=${{marginBottom:'16px'}}>
       <button class=${'f' + (soloGratis ? ' on' : '')}
               onClick=${() => setSoloGratis(!soloGratis)}>
         Solo lo 100% gratis
       </button>
+      ${[['', 'Todos los niveles'], ['entry', 'Entry'], ['medium', 'Medium'],
+         ['advanced', 'Advanced']]
+        .filter(([v]) => v === '' || (r['nivel_' + v] || 0) > 0 || nivel === v)
+        .map(([v, txt]) => html`
+          <button key=${'n' + v} class=${'f' + (nivel === v ? ' on' : '')}
+                  onClick=${() => setNivel(v)}>${txt}</button>`)}
     </div>
-    ${datos.cursos.map(c => html`<${Curso} key=${c.id} c=${c}/>`)}
+    ${datos.cursos.length
+      ? datos.cursos.map(c => html`<${Curso} key=${c.id} c=${c}/>`)
+      : html`<div class="vacio"><b>Sin resultados</b>Ningún curso con ese filtro.</div>`}
   </div>`;
 }
 

@@ -86,7 +86,8 @@ def candidatos(tienes_certs: set[str], presupuesto: float) -> tuple[list[dict], 
                        "horas": float(c.get("horas") or 20), "costo": float(costo),
                        "url": c.get("ruta_gratis"), "requiere":
                        [f"cert:{r}" for r in c.get("requiere", [])],
-                       "credencial": True, "menciones": c["menciones"]})
+                       "credencial": True, "menciones": c["menciones"],
+                       "nivel": c.get("nivel") or "entry"})
 
     todas_menciones = [(m, f"cert:{k}") for k, c in CERTIFICACIONES.items()
                        for m in c["menciones"] if len(m) > 4]
@@ -116,7 +117,8 @@ def candidatos(tienes_certs: set[str], presupuesto: float) -> tuple[list[dict], 
                        "tipo": "curso", "cubre": fams,
                        "horas": _horas_de(cu.get("duracion")), "costo": 0.0,
                        "url": cu.get("url"), "requiere": [],
-                       "credencial": credencial, "menciones": []})
+                       "credencial": credencial, "menciones": [],
+                       "nivel": cu.get("nivel") or "entry"})
     return salida, sin_precio
 
 
@@ -144,6 +146,24 @@ class Objetivo:
         return metricas(self.por_vacante, tienes)["p_alcanzables"] if self.medido else None
 
 
+def nivel_alcanzable(c: dict, tienes: set[str]) -> bool:
+    """¿Tienes base para este paso? La regla de los niveles entry/medium.
+
+      entry     siempre.
+      medium    si ya cubres ALGUNA de las familias que ensena: un curso
+                intermedio de AppSec sin nada de AppSec ni de web es tiempo
+                perdido aunque "suba la cobertura" sobre el papel.
+      advanced  si ya cubres al menos la MITAD de lo que ensena.
+    """
+    nivel = c.get("nivel") or "entry"
+    if nivel == "entry":
+        return True
+    comunes = len(c["cubre"] & tienes)
+    if nivel == "medium":
+        return comunes > 0
+    return 2 * comunes >= len(c["cubre"])
+
+
 def planificar(objetivo: Objetivo, tienes: set[str], cands: list[dict],
                presupuesto: float, horas_totales: float,
                proba: dict[str, float]) -> list[dict]:
@@ -158,6 +178,8 @@ def planificar(objetivo: Objetivo, tienes: set[str], cands: list[dict],
         mejor, mejor_ratio = None, 0.0
         for c in restantes:
             if any(r not in hechos for r in c["requiere"]):
+                continue
+            if not nivel_alcanzable(c, actual):
                 continue
             if gastado + c["costo"] > presupuesto:
                 continue
@@ -293,7 +315,7 @@ class UltragenteCarrera(Ultragente):
                     for f in p["nuevas"])
                 alc = (f"{pct(p['alc_antes'])} → {pct(p['alc_despues'])}"
                        if p["alc_antes"] is not None else "—")
-                filas.append([i, fase(mes), p["nombre"], p["tipo"],
+                filas.append([i, fase(mes), p["nombre"], p.get("nivel", "entry"), p["tipo"],
                               "gratis" if p["costo"] == 0 else f"{p['costo']:.0f} USD",
                               f"{p['horas']:.0f}", ensena,
                               f"{pct(p['antes'])} → {pct(p['despues'])}", alc,
@@ -304,7 +326,7 @@ class UltragenteCarrera(Ultragente):
                 "pida esa familia. 'Cobertura' es lo que cubres, de media, de lo que "
                 "pide cada vacante; 'Alcanzables', las vacantes donde cubres al menos "
                 "la mitad.",
-                ["#", "Fase", "Que", "Tipo", "Costo", "Horas", "Te ensena",
+                ["#", "Fase", "Que", "Nivel", "Tipo", "Costo", "Horas", "Te ensena",
                  "Cobertura", "Alcanzables", "Terminas"], filas)
 
         inf.seccion("Proyecto de portafolio (fase 2)",
@@ -359,7 +381,8 @@ class UltragenteCarrera(Ultragente):
             "Voraz: en cada paso se elige, entre certificaciones dentro de "
             "presupuesto y cursos gratuitos del catalogo, el que mas sube la "
             "cobertura media de las vacantes objetivo por hora de estudio (x1,15 si "
-            "deja credencial), respetando requisitos y las horas disponibles "
+            "deja credencial), respetando requisitos, el nivel (un 'medium' solo "
+            "si ya tienes base en alguna de sus familias) y las horas disponibles "
             f"(h/semana x {SEMANAS_POR_MES} x meses). Se detiene cuando ningun "
             f"candidato sube la cobertura al menos {pct(GANANCIA_MINIMA, 1)} o tras "
             f"{MAX_PASOS} pasos.")

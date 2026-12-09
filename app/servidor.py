@@ -586,7 +586,8 @@ class Manejador(BaseHTTPRequestHandler):
                     "cursos": mod_cursos.consultar(
                         area=params.get("area", [None])[0],
                         solo_gratis=params.get("solo_gratis", ["0"])[0] == "1",
-                        solo_abiertos=params.get("solo_abiertos", ["0"])[0] == "1"),
+                        solo_abiertos=params.get("solo_abiertos", ["0"])[0] == "1",
+                        nivel=params.get("nivel", [None])[0] or None),
                     "resumen": mod_cursos.resumen(),
                 })
             if u.path == "/api/formacion":

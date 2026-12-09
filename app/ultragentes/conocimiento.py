@@ -275,6 +275,9 @@ ROLES: dict[str, dict] = {
 # ---------------------------------------------------------------------------
 # CERTIFICACIONES
 #
+# `nivel` usa los mismos codigos que los cursos (`datos_cursos.NIVELES_CURSO`):
+# entry (sin requisitos), medium (pide bases del area), advanced.
+#
 # `menciones`: como aparece en un anuncio (para medir si el mercado la pide POR
 # NOMBRE). `cubre`: las familias cuyo temario cubre de verdad. `costo_usd`: el
 # examen, que es lo que separa una credencial de un curso; el material casi
@@ -287,7 +290,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "fortinet_fcf": {
         "nombre": "Fortinet Certified Fundamentals (FCF) en Ciberseguridad",
         "emisor": "Fortinet",
-        "nivel": "entrada",
+        "nivel": "entry",
         "menciones": ["fortinet certified fundamentals", "fcf", "nse 1", "nse 2",
                       "nse 3", "fortinet nse"],
         "cubre": ["redes", "amenazas", "concientizacion"],
@@ -300,7 +303,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "oci_foundations": {
         "nombre": "Oracle Cloud Infrastructure Foundations Associate",
         "emisor": "Oracle",
-        "nivel": "entrada",
+        "nivel": "entry",
         "menciones": ["oci foundations", "oracle cloud infrastructure foundations",
                       "oci", "oracle cloud"],
         "cubre": ["nube", "iam", "redes"],
@@ -313,7 +316,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "oci_architect": {
         "nombre": "Oracle Cloud Infrastructure Architect Associate",
         "emisor": "Oracle",
-        "nivel": "intermedio",
+        "nivel": "medium",
         "menciones": ["oci architect", "oracle cloud infrastructure architect"],
         "cubre": ["nube", "iam", "redes", "devsecops"],
         "costo_usd": 0, "horas": 40,
@@ -326,7 +329,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "cisco_ccst": {
         "nombre": "Cisco Certified Support Technician (CCST) Cybersecurity",
         "emisor": "Cisco",
-        "nivel": "entrada",
+        "nivel": "entry",
         "menciones": ["ccst", "cisco certified support technician",
                       "cybersecurity essentials", "cyberops"],
         "cubre": ["redes", "sistemas", "incidentes", "vulnerabilidades",
@@ -340,7 +343,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "isc2_cc": {
         "nombre": "ISC2 Certified in Cybersecurity (CC)",
         "emisor": "ISC2",
-        "nivel": "entrada",
+        "nivel": "entry",
         "menciones": ["isc2 cc", "certified in cybersecurity", "isc2"],
         "cubre": ["grc", "riesgos", "redes", "incidentes", "iam"],
         "costo_usd": None, "horas": 30,
@@ -354,7 +357,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "google_cyber": {
         "nombre": "Google Cybersecurity Professional Certificate",
         "emisor": "Google (Coursera)",
-        "nivel": "entrada",
+        "nivel": "entry",
         "menciones": ["google cybersecurity", "google cybersecurity certificate",
                       "certificado de ciberseguridad de google"],
         "cubre": ["siem", "redes", "sistemas", "scripting", "incidentes",
@@ -370,7 +373,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "comptia_secplus": {
         "nombre": "CompTIA Security+",
         "emisor": "CompTIA",
-        "nivel": "entrada",
+        "nivel": "entry",
         "menciones": ["security+", "comptia security+", "sec+", "comptia security"],
         "cubre": ["grc", "riesgos", "redes", "iam", "incidentes", "amenazas",
                   "vulnerabilidades", "nube"],
@@ -383,7 +386,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "ms_sc900": {
         "nombre": "Microsoft SC-900 Security, Compliance and Identity Fundamentals",
         "emisor": "Microsoft",
-        "nivel": "entrada",
+        "nivel": "entry",
         "menciones": ["sc-900", "sc900"],
         "cubre": ["iam", "grc", "nube", "privacidad"],
         "costo_usd": 99, "horas": 15,
@@ -395,7 +398,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "ms_az900": {
         "nombre": "Microsoft AZ-900 Azure Fundamentals",
         "emisor": "Microsoft",
-        "nivel": "entrada",
+        "nivel": "entry",
         "menciones": ["az-900", "az900", "azure fundamentals"],
         "cubre": ["nube", "iam"],
         "costo_usd": 99, "horas": 15,
@@ -407,7 +410,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "ms_sc200": {
         "nombre": "Microsoft SC-200 Security Operations Analyst",
         "emisor": "Microsoft",
-        "nivel": "intermedio",
+        "nivel": "medium",
         "menciones": ["sc-200", "sc200", "security operations analyst"],
         "cubre": ["siem", "edr", "incidentes", "amenazas", "nube"],
         "costo_usd": 165, "horas": 60,
@@ -419,7 +422,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "aws_ccp": {
         "nombre": "AWS Certified Cloud Practitioner",
         "emisor": "Amazon Web Services",
-        "nivel": "entrada",
+        "nivel": "entry",
         "menciones": ["cloud practitioner", "aws certified cloud practitioner",
                       "aws certified"],
         "cubre": ["nube", "iam"],
@@ -432,7 +435,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "splunk_user": {
         "nombre": "Splunk Core Certified User",
         "emisor": "Splunk",
-        "nivel": "entrada",
+        "nivel": "entry",
         "menciones": ["splunk core certified", "splunk certified", "splunk"],
         "cubre": ["siem", "datos"],
         "costo_usd": 130, "horas": 20,
@@ -444,7 +447,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "ccna": {
         "nombre": "Cisco CCNA",
         "emisor": "Cisco",
-        "nivel": "intermedio",
+        "nivel": "medium",
         "menciones": ["ccna"],
         "cubre": ["redes", "sistemas"],
         "costo_usd": 300, "horas": 200,
@@ -456,7 +459,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "ejpt": {
         "nombre": "INE eLearnSecurity Junior Penetration Tester (eJPT)",
         "emisor": "INE",
-        "nivel": "entrada",
+        "nivel": "entry",
         "menciones": ["ejpt", "elearnsecurity junior"],
         "cubre": ["ofensiva", "redes", "appsec", "sistemas"],
         "costo_usd": 249, "horas": 120,
@@ -468,7 +471,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "comptia_cysa": {
         "nombre": "CompTIA CySA+",
         "emisor": "CompTIA",
-        "nivel": "intermedio",
+        "nivel": "medium",
         "menciones": ["cysa+", "cysa", "comptia cysa+"],
         "cubre": ["siem", "incidentes", "vulnerabilidades", "amenazas", "edr"],
         "costo_usd": 425, "horas": 120,
@@ -481,7 +484,7 @@ CERTIFICACIONES: dict[str, dict] = {
     "iso27001_foundation": {
         "nombre": "ISO/IEC 27001 Foundation",
         "emisor": "varios (PECB, APMG, SkillFront...)",
-        "nivel": "entrada",
+        "nivel": "entry",
         "menciones": ["iso 27001 foundation", "iso/iec 27001 foundation",
                       "iso 27001 lead auditor", "iso 27001 lead implementer"],
         "cubre": ["grc", "riesgos", "privacidad"],

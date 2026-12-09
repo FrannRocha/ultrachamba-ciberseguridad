@@ -120,13 +120,13 @@ class UltragenteCertificaciones(Ultragente):
             inf.titular = "Ninguna certificacion del catalogo cabe en tu presupuesto."
 
         def tabla(lista):
-            return [[s["nombre"], _costo(s), s["horas"], s["alcance"],
+            return [[s["nombre"], s["nivel"], _costo(s), s["horas"], s["alcance"],
                      f"{s['menciones']} ({pct(s['p_mencion'], 1)})",
                      f"+{pct(s['d_alcanzables'], 1)}",
                      ", ".join(nombre_fam[f] for f in s["nuevas"][:3]) or "nada nuevo",
                      s["por_10h"]] for s in lista]
 
-        columnas = ["Certificacion", "Examen", "Horas", "Para ti",
+        columnas = ["Certificacion", "Nivel", "Examen", "Horas", "Para ti",
                     "La piden por nombre", "Alcanzables", "Te ensena", "Valor/10h"]
         if posibles:
             inf.seccion("Las que puedes sacar con tu presupuesto",

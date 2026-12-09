@@ -408,6 +408,10 @@ AMPLIACIONES = {
         "origen": "TEXT",
         "estado_revision": "TEXT",   # candidato | aceptado | descartado
         "descartado_motivo": "TEXT",
+        # entry | medium | advanced (ver `datos_cursos.NIVELES_CURSO`). NULL en
+        # lo que trae el vigilante: de un titulo no se deduce el nivel.
+        "nivel": "TEXT",
+        "nivel_fuente": "TEXT",      # cita del proveedor, si declara el nivel
     },
     "empresas": {
         # El identificador de su bolsa de trabajo propia.  ya decia la
