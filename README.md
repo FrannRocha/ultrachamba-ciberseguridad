@@ -169,9 +169,8 @@ python app/ultra.py interpretar --pregunta "¿SOC o GRC?"
   `ULTRACHAMBA_MODELO`. Si el clasificador de seguridad de Anthropic declina
   (el tema es ciberseguridad), la API reintenta sola con el modelo de reserva
   que recomienda (`fallbacks: "default"`).
-- El botón del panel exige una petición JSON: otra pestaña del navegador no
-  puede lanzar una lectura (y gastar tu crédito) aunque el panel esté abierto
-  sin token.
+- Otra pestaña del navegador no puede lanzar una lectura (y gastar tu crédito)
+  aunque el panel esté abierto sin token: ver «El panel frente a otras webs».
 - La última lectura se guarda en `app/datos/ultragentes/interpretacion.json`,
   y el panel avisa cuando tus datos cambiaron desde entonces.
 
@@ -322,6 +321,28 @@ prefieren el Python del `.venv` del proyecto y, si no existe, caen al del PATH.
 > pública.** El token es obligatorio al salir a la red y el servidor lo imprime
 > al arrancar, pero es la cerradura mínima, no cifrado.
 
+### El panel frente a otras webs
+
+En local el panel no lleva token, pero tu navegador sí habla con él, y con tu
+navegador cualquier web que tengas abierta. El servidor rechaza lo que no viene
+del propio panel:
+
+- **CSRF:** una acción (aprobar, rechazar, marcar aplicada, borrador de Gmail,
+  interpretar con Claude) solo pasa con el `Origin` del panel y un cuerpo
+  `application/json` de verdad; una web ajena no puede mandar eso sin una
+  petición previa, y el servidor la rechaza. Antes del 9-dic-2026 bastaba un
+  `fetch` en `text/plain` desde cualquier pestaña: se reprodujo en Chromium.
+- **DNS rebinding:** sin token solo se atiende a `127.0.0.1`, `localhost` o
+  `[::1]` en la cabecera `Host`, así que un dominio ajeno que resuelva a tu
+  máquina no puede leer tus correos ni tus contactos.
+- **Peticiones de otra web** (`Sec-Fetch-Site`): ni datos ni efectos; solo se
+  puede *navegar* hasta el panel, y no meterlo en un iframe.
+- El buzón de fichas (`/api/detalle`) sigue aceptando a OCC, Indeed y LinkedIn,
+  que es para lo que existe.
+
+`python app/test_servidor.py` prueba cada ataque junto a la petición legítima
+que no se puede romper.
+
 ### Este proyecto no programa nada por su cuenta
 
 No registra tareas en el Programador de tareas de Windows, no se añade al inicio
@@ -365,6 +386,9 @@ python app/test_interprete.py  # la lectura de Claude SIN llamar a la API:
 python app/test_enriquecer.py  # descripcion de la ficha (JSON-LD), que la
                                # recoleccion no la pise y el 429 de LinkedIn;
                                # base temporal y red falsa, no sale a internet
+python app/test_servidor.py    # el panel frente a otras webs: CSRF, DNS rebinding y
+                               # peticiones de otra web, con su control legitimo;
+                               # servidor real en un hilo y base temporal
 python app/test_indeed.py      # sin INDEED_API_KEY dice «NO EJECUTADO» y sale con 0;
                                # CON clave hace peticiones REALES a Indeed
 ```
