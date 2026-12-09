@@ -196,6 +196,12 @@ caso("CONTROL: formacion gratuita de fabricante sobrevive",
      es_ruido("Free Training & On-demand Labs")[0], False)
 caso("CONTROL: 'Becas Nacionales' sobrevive",
      es_ruido("Becas Nacionales")[0], False)
+caso("un encabezado con puntuacion en el borde sigue siendo encabezado",
+     es_ruido("Cursos »")[0], True)
+caso("CONTROL: un patron de navegacion no se caza dentro de otra palabra",
+     es_ruido("Catalog introduction")[0], False)
+caso("CONTROL: 'Becas para Mujeres en STEM' sobrevive (encabezado + mas texto)",
+     es_ruido("Becas para Mujeres en STEM")[0], False)
 
 # ---------------------------------------------------------------------------
 # FECHAS DE CIERRE: una fecha suelta no es un plazo
