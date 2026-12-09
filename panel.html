@@ -1061,6 +1061,7 @@ function Plan(){
       <div class="marcador-num">
         <span class="n">${s.enviadas ?? 0}</span> candidaturas enviadas
         · <span class="n">${s.con_respuesta ?? 0}</span> con respuesta
+        ${s.sin_confirmar > 0 && html` · <span class="n" title="Pulsaste Enviar en el portal, pero la bolsa aún no ha mandado su acuse a tu correo. Cuentan cuando llega: el 24-ago-2026 cuatro envíos fallaron sin avisar.">${s.sin_confirmar}</span> esperando el acuse de la bolsa`}
       </div>
       <div class="marcador-sub">
         La cifra que importa no es cuántas vacantes hay: es cuántas puertas tocaste.

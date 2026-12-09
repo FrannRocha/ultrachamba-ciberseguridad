@@ -6,7 +6,7 @@ salen con 1 si alguno falla), no modulos de pytest: importados, ejecutarian
 sus casos al recogerlos y harian `sys.exit`. Por eso `pytest.ini` limita la
 busqueda a esta carpeta y aqui cada guion es un test.
 
-    pytest            # los diez guiones, uno por test
+    pytest            # todos los guiones, uno por test
     pytest -k elite   # solo el del 10%
 """
 from __future__ import annotations

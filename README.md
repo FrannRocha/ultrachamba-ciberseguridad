@@ -371,7 +371,7 @@ corras una recolección.
 Todas de una vez, en unos segundos y sin salir a internet:
 
 ```bash
-python app/pruebas.py              # las diez; sale con 1 si alguna falla
+python app/pruebas.py              # las once; sale con 1 si alguna falla
 python app/pruebas.py elite serv   # solo las que contienen esos textos
 pytest                             # lo mismo, un test por guion
 ```
@@ -404,6 +404,8 @@ python app/test_interprete.py  # la lectura de Claude SIN llamar a la API:
 python app/test_enriquecer.py  # descripcion de la ficha (JSON-LD), que la
                                # recoleccion no la pise y el 429 de LinkedIn;
                                # base temporal y red falsa, no sale a internet
+python app/test_cola.py        # el marcador de candidaturas: que estado cuenta, lo que
+                               # espera el acuse y la confirmacion por Gmail (falso)
 python app/test_servidor.py    # el panel frente a otras webs: CSRF, DNS rebinding y
                                # peticiones de otra web, con su control legitimo;
                                # servidor real en un hilo y base temporal
