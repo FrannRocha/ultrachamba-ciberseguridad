@@ -112,8 +112,15 @@ def enriquecer_http() -> str:
     """
     import enriquecer
     r = enriquecer.computrabajo(80)
+    # LinkedIn: solo las que entraron sin descripcion porque su limitador
+    # salto a mitad de la recoleccion. Ver `enriquecer.linkedin`.
+    li = enriquecer.linkedin(60)
     return (f"{r['escritas']} fichas de computrabajo leidas"
-            + (f", {r['cerradas']} cerradas" if r["cerradas"] else ""))
+            + (f", {r['descripciones']} con descripcion completa"
+               if r.get("descripciones") else "")
+            + (f", {r['cerradas']} cerradas" if r["cerradas"] else "")
+            + (f"; linkedin: {li['descripciones']} descripciones recuperadas"
+               if li.get("descripciones") else ""))
 
 
 def buscar_bolsas() -> str:

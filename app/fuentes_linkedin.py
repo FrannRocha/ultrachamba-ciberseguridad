@@ -16,6 +16,7 @@ Filtros de LinkedIn que se usan:
 from __future__ import annotations
 
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from bs4 import BeautifulSoup
@@ -268,6 +269,33 @@ def recolectar_todo(hilos: int = 10, con_detalle: bool = True) -> list[dict]:
     log(f"  linkedin: {len(salida)} tarjetas -> {len(lista)} unicas, descargando fichas...")
     with ThreadPoolExecutor(max_workers=hilos) as ex:
         lista = list(ex.map(enriquecer, lista))
+    return reintentar_fallidas(lista)
+
+
+# La segunda pasada. Medido el 9-dic-2026: de 67 fichas pedidas en paralelo
+# despues de las busquedas, 60 volvieron como "HTTP 0" y entraron a la base
+# SIN DESCRIPCION. No era la concurrencia: 30 fichas en paralelo, en frio,
+# daban 30 respuestas 200. Era el limitador de LinkedIn tras ~400 peticiones
+# seguidas: responde 429, `Retry` agota sus dos reintentos y `obtener_texto`
+# lo devuelve como 0. Una por una, con pausa, las mismas fichas respondian
+# 200 en menos de un segundo.
+PAUSA_REINTENTO = 1.5   # el mismo valor medido en `enriquecer.PAUSA_LINKEDIN`
+MAXIMO_REINTENTOS = 120
+
+
+def reintentar_fallidas(lista: list[dict], pausa: float = PAUSA_REINTENTO) -> list[dict]:
+    """Vuelve a pedir, en serie y con pausa, las fichas que fallaron por red."""
+    fallidas = [i for i, v in enumerate(lista)
+                if (v.get("verificacion") or {}).get("http") == 0]
+    if not fallidas:
+        return lista
+    recuperadas = 0
+    for i in fallidas[:MAXIMO_REINTENTOS]:
+        time.sleep(pausa)
+        lista[i] = enriquecer(lista[i])
+        recuperadas += (lista[i].get("verificacion") or {}).get("http") == 200
+    log(f"  linkedin: {len(fallidas)} fichas fallaron en paralelo; "
+        f"{recuperadas} recuperadas en serie")
     return lista
 
 

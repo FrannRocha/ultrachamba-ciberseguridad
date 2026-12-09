@@ -372,6 +372,16 @@ AMPLIACIONES = {
         # Cuantas veces se intento leer la ficha sin sacar ni un campo.
         # Sella a los 3. Ver el fallo de las 257 selladas en vacio.
         "detalle_intentos": "INTEGER",
+        # Cuando se leyo la descripcion COMPLETA en la ficha (NULL = solo se
+        # tiene la de la tarjeta del listado). Se sella aunque la ficha no
+        # trajera descripcion, para no volver a pedir la misma cada dia.
+        #
+        # Por que hace falta. Medido el 9-dic-2026: de 123 vacantes de
+        # ciberseguridad e IA, 88 tenian solo la tarjeta --230 caracteres de
+        # media en Computrabajo--, y la ficha de la misma oferta traia 953. Con
+        # la tarjeta, "SOC", "SIEM" o "Python" no aparecen y los ULTRAGENTES
+        # median demanda de menos.
+        "descripcion_fecha": "TEXT",
 
         # Riesgo de vacante fantasma. Las anade tambien `fantasma.py` con su
         # propio ALTER guardado, pero SOLO cuando ese modulo llega a correr.
@@ -468,6 +478,33 @@ def _fila(v: dict) -> tuple:
     )
 
 
+def _al_actualizar(c: str) -> str:
+    """Como se actualiza cada columna cuando la vacante ya existe."""
+    if c.startswith("ver_"):
+        return f"{c}=COALESCE(excluded.{c}, vacantes.{c})"
+    if c == "descripcion":
+        # La tarjeta no pisa a la ficha. `enriquecer.py` guarda la descripcion
+        # completa de la ficha; la siguiente recoleccion vuelve a traer la
+        # tarjeta recortada y, con un `descripcion=excluded.descripcion` a
+        # secas, la borraba en silencio al dia siguiente.
+        #
+        # Solo se protege la que vino de la ficha (`descripcion_fecha`), y
+        # solo frente a una MAS CORTA. No se usa "gana la mas larga" en
+        # general: una limpieza de entidades (`&oacute;` -> `o`) acorta el
+        # texto, y esa regla impediria guardar la version limpia.
+        #
+        # Y una descripcion VACIA nunca pisa a una que existe: es lo que llega
+        # cuando la ficha fallo por red (el 429 de LinkedIn), no una version
+        # mas limpia de nada.
+        return ("descripcion=CASE"
+                " WHEN COALESCE(excluded.descripcion,'') = '' THEN vacantes.descripcion"
+                " WHEN vacantes.descripcion_fecha IS NOT NULL"
+                " AND length(excluded.descripcion)"
+                " < length(COALESCE(vacantes.descripcion,''))"
+                " THEN vacantes.descripcion ELSE excluded.descripcion END")
+    return f"{c}=excluded.{c}"
+
+
 def abrir_corrida(notas: str = "") -> int:
     from nucleo import ahora_iso
     with conexion() as con:
@@ -496,10 +533,7 @@ def guardar(vacantes: list[dict], corrida_id: int) -> dict:
             # ponia a NULL el estado de las 2.997 filas y se perdio entera la
             # verificacion del sistema, en silencio. Solo un dato de
             # verificacion real puede sustituir a otro.
-            actualiza = ",".join(
-                f"{c}=COALESCE(excluded.{c}, vacantes.{c})" if c.startswith("ver_")
-                else f"{c}=excluded.{c}"
-                for c in CAMPOS if c != "id")
+            actualiza = ",".join(_al_actualizar(c) for c in CAMPOS if c != "id")
             con.execute(
                 f"""
                 INSERT INTO vacantes ({",".join(CAMPOS)}, primera_vez, ultima_vez, veces)
