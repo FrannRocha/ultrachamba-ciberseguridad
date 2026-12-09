@@ -1,9 +1,9 @@
 """
-INTERPRETE: Claude lee los cinco informes de los ULTRAGENTES y te dice que
+INTERPRETE: Claude lee los seis informes de los ULTRAGENTES y te dice que
 significan, con cada afirmacion atada a una cita que se comprueba a maquina.
 
 Por que existe. Los ULTRAGENTES miden: probabilidades con intervalo, cobertura,
-un plan voraz. Lo que no pueden hacer es LEER los cinco juntos: ver que la
+un plan voraz. Lo que no pueden hacer es LEER los seis juntos: ver que la
 "IA y aprendizaje automatico" que pide el 51% del segmento sale de puestos de
 datos que no tienen nada que ver con el rol SOC que te recomiendan, que un
 intervalo de 15%-40% no aguanta una decision, o que el plan optimiza algo
@@ -24,7 +24,7 @@ de carrera eso es peor que no tener consejo. Por eso:
 El modelo interpreta; el codigo comprueba. Lo que no pasa la comprobacion se
 le ensena al usuario marcado, no se esconde.
 
-Lo que sale de esta maquina: el texto de los cinco informes (familias de
+Lo que sale de esta maquina: el texto de los seis informes (familias de
 habilidades que declaras, tu PLAN_CARRERA, titulos y empresas de vacantes
 publicas, nombres de cursos) y, si la escribes, tu pregunta. Nada de
 perfil.py fuera de eso; y por si acaso se tachan correos y telefonos antes de
@@ -46,7 +46,7 @@ from pathlib import Path
 from nucleo import DATOS, normalizar
 
 MODELO = os.environ.get("ULTRACHAMBA_MODELO", "claude-opus-5-5")
-# Interpretar cinco informes y cruzarlos es trabajo de razonar: "high". El
+# Interpretar seis informes y cruzarlos es trabajo de razonar: "high". El
 # modelo por defecto usaria "medium".
 ESFUERZO = "high"
 MAX_TOKENS = 64000          # con streaming: el pensamiento cuenta aqui dentro
@@ -65,18 +65,19 @@ PRECIOS = {
     "claude-sonnet-5-5": (2.0, 10.0),
 }
 
-AGENTES = ("mercado", "roles", "brechas", "certificaciones", "carrera")
+AGENTES = ("mercado", "roles", "brechas", "certificaciones", "carrera", "elite")
 ARCHIVO = DATOS / "ultragentes" / "interpretacion.json"
 CITA_MINIMA = 12            # caracteres: "51%" solo no prueba nada
 
 SISTEMA = """\
 Eres el interprete de ULTRA CHAMBA, un sistema que ayuda a una persona a \
-conseguir su primer empleo en ciberseguridad o IA en Mexico. Cinco agentes \
+conseguir su primer empleo en ciberseguridad o IA en Mexico. Seis agentes \
 deterministas ya midieron su base de vacantes: probabilidades con intervalo de \
-Wilson, cobertura de su perfil, roles, certificaciones y un plan de carrera. \
-No opinan: cuentan. Tu trabajo es lo que ellos no pueden hacer: leer los cinco \
-informes juntos y decirle a esa persona que significan para ella, que tan \
-solidos son y que le conviene hacer.
+Wilson, cobertura de su perfil, roles, certificaciones, un plan de carrera y \
+una comparacion con lo que hace el 10% de arriba de su rol. No opinan: \
+cuentan. Tu trabajo es lo que ellos no pueden hacer: leer los seis informes \
+juntos y decirle a esa persona que significan para ella, que tan solidos son \
+y que le conviene hacer.
 
 Como trabajar:
 - Todo lo que afirmes tiene que salir de los informes. En cada hallazgo, \
@@ -88,6 +89,11 @@ las que no aparecen.
 - No inventes cifras. Si escribes un porcentaje, tiene que estar en los \
 informes. Si haces una estimacion propia, dilo con palabras ("a ojo", "mi \
 lectura") y no le pongas porcentaje.
+- El agente "elite" compara contra una RUBRICA escrita (que hace el 10% y el \
+1%), no contra un percentil medido de personas: nunca digas "estas en el top \
+X%" salvo que el informe cite un percentil de plataforma. Su escalon sale de \
+pruebas con URL; "sin pruebas registradas" no significa que la persona no \
+sepa, significa que no lo ha demostrado.
 - Lee la estadistica con honestidad: muestras chicas, intervalos anchos, \
 segmentos ampliados, anuncios que no se contaron por no tener descripcion, \
 supuestos del metodo (horas por familia, umbral de 50%). Si un dato no aguanta \
@@ -184,7 +190,7 @@ def tachar(texto: str) -> str:
 
 
 def informes_de_hoy(vacantes: list[dict] | None = None) -> dict[str, str]:
-    """Los cinco informes en Markdown, sobre el mismo corpus."""
+    """Los seis informes en Markdown, sobre el mismo corpus."""
     import ultragentes
     return {inf.agente: inf.a_markdown()
             for inf in ultragentes.ejecutar_todos(vacantes=vacantes)}
@@ -380,7 +386,7 @@ def verificar(interp: dict, informes: dict[str, str]) -> dict:
 def interpretar(pregunta: str = "", llamar=llamar_claude,
                 vacantes: list[dict] | None = None, guardar: bool = True,
                 informes: dict[str, str] | None = None) -> dict:
-    """Corre los cinco agentes, le pide a Claude la lectura y la comprueba."""
+    """Corre los seis agentes, le pide a Claude la lectura y la comprueba."""
     informes = informes if informes is not None else informes_de_hoy(vacantes)
     peticion = construir_peticion(informes, pregunta)
     respuesta = llamar(peticion)

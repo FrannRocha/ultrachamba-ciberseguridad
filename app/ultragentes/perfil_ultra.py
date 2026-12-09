@@ -6,6 +6,8 @@ Si `PLAN_CARRERA` no existe, se usan valores prudentes Y el agente lo dice.
 """
 from __future__ import annotations
 
+import re
+
 from nucleo import normalizar
 
 from .base import familias_en
@@ -16,6 +18,11 @@ PLAN_POR_DEFECTO = {
     "horas_semana": 8,
     "meses": 12,
     "rol_objetivo": None,     # None = lo elige el ULTRAGENTE de Roles
+    # Contra quien te mides: "promedio", "10%" o "1%". Con "10%" o "1%" el plan
+    # reserva horas para producir pruebas (ver `practicas.RESERVA_HABITOS`).
+    # Por defecto "10%": lo pidio el usuario el 9-dic-2026 ("comparame con el
+    # 10% bueno, no con gente normal").
+    "meta": "10%",
 }
 
 
@@ -67,3 +74,38 @@ def familias_del_perfil() -> set[str]:
     for clave in certs_que_ya_tienes():
         fams.update(CERTIFICACIONES[clave]["cubre"])
     return fams
+
+
+_DOMINIO_DE_MUESTRA = re.compile(r"^https?://([\w-]+\.)*example\.(com|org|net)\b", re.I)
+
+
+def _es_ejemplo(entrada) -> bool:
+    """Las filas de muestra de la plantilla no cuentan como pruebas.
+
+    La marca es la de toda la plantilla: un campo que EMPIEZA por "EJEMPLO"
+    (en mayusculas), o una URL de un dominio reservado para ejemplos
+    (example.com, RFC 2606) o con "tu-usuario". No basta con que la palabra
+    aparezca: "un ejemplo de deteccion" en una nota real no es una muestra.
+    """
+    campos = [str(x or "").strip() for x in (entrada.values() if isinstance(entrada, dict)
+                                              else entrada or ())]
+    return any(c.startswith("EJEMPLO") or _DOMINIO_DE_MUESTRA.match(c)
+               or "tu-usuario" in c for c in campos)
+
+
+def pruebas_declaradas() -> list:
+    """Las entradas de PRACTICAS en perfil.py, sin las de muestra."""
+    try:
+        from perfil import PRACTICAS
+    except Exception:
+        return []
+    return [e for e in (PRACTICAS or []) if not _es_ejemplo(e)]
+
+
+def ingles_declarado() -> str:
+    """Lo que dice CANDIDATO["ingles"]: un dicho, no una prueba."""
+    try:
+        from perfil import CANDIDATO
+    except Exception:
+        return ""
+    return str(CANDIDATO.get("ingles") or "")

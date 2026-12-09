@@ -287,6 +287,28 @@ CREATE TABLE IF NOT EXISTS semillas (
     primera_vez    TEXT,
     ultima_vez     TEXT
 );
+
+-- TRAYECTORIA: una foto al dia de "como vas" frente al 10% de arriba.
+--
+-- Por que existe. Un plan de carrera sin historia no puede contestar la unica
+-- pregunta que importa a los tres meses: "¿voy bien?". La escribe el
+-- ULTRAGENTE del 10% (`python app/ultra.py elite --registrar`, o la skill
+-- "ver como voy") y la lee el mismo agente para comparar la foto de hoy con
+-- la primera (tu punto de partida) y con el ritmo que prometia el plan.
+-- Solo se escribe cuando se pide: correr el agente no toca la base.
+CREATE TABLE IF NOT EXISTS trayectoria (
+    fecha          TEXT PRIMARY KEY,   -- AAAA-MM-DD; registrar dos veces el mismo dia reemplaza
+    rol            TEXT,
+    meta           TEXT,               -- promedio | 10% | 1%
+    en_10_rol      INTEGER,            -- practicas de tu rol en escalon 10% o mas
+    total_rol      INTEGER,            -- practicas que definen tu rol
+    en_1           INTEGER,            -- practicas en escalon 1%
+    nucleo_rol     REAL,               -- lo que cubres del nucleo del rol (Carrera)
+    alcanzables    REAL,               -- vacantes alcanzables (Carrera); NULL si no se midio
+    plan_nucleo    REAL,               -- a donde decia el plan que llegarias...
+    plan_meses     REAL,               -- ...y en cuantos meses
+    detalle        TEXT                -- JSON: escalon de cada practica
+);
 """
 
 CAMPOS = [

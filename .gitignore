@@ -64,7 +64,10 @@ guias/
 perfil/
 
 # --- Editor y sistema operativo -----------------------------------------------
-.claude/
+# De .claude/ solo se versionan las skills del proyecto (como ver-como-vas): la
+# configuracion local (settings.local.json, permisos) sigue fuera.
+.claude/*
+!.claude/skills/
 .idea/
 .vscode/
 .DS_Store

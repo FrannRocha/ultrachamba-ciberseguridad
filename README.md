@@ -79,7 +79,42 @@ sabe** (muestra chica, precio sin comprobar) y el método.
 | `roles` | ¿A qué puesto de entrada apuntar? Demanda por rol (título del anuncio) × encaje con tu núcleo de habilidades. |
 | `brechas` | ¿Qué te falta? Cobertura vacante por vacante y "si aprendes X, desbloqueas N vacantes". |
 | `certificaciones` | ¿Qué certificación da más mercado por hora y por dólar? Por nombre y por temario, con precio, fuente y fecha de comprobación. |
-| `carrera` | **El plan de carrera**: orquesta a los cuatro y arma fases (0-3, 3-6, 6-12 meses) con el antes y después de cada paso, respetando presupuesto, requisitos, nivel y horas. |
+| `carrera` | **El plan de carrera**: orquesta a los cuatro y arma fases (0-3, 3-6, 6-12 meses) con el antes y después de cada paso, respetando presupuesto, requisitos, nivel y horas. Reserva horas para los hábitos del 10% que te faltan. |
+| `elite` | **¿Qué hace el 10% de arriba, y cómo vas tú frente a ellos?** Práctica por práctica (laboratorios, CTF, escribir, GitHub, certificación, inglés, comunidad, hallazgos), tu escalón según tus **pruebas**, lo que los anuncios piden como prueba (medido) y tu trayectoria en el tiempo. |
+
+**El ULTRAGENTE del 10%.** Pediste compararte con el 10% bueno, no con gente
+normal (la ley de Sturgeon), y saber qué hace ese 10%. Lo hace así:
+
+- **Una escalera por práctica:** **90%**, no lo hace o solo consume cursos;
+  **10%**, produce pruebas públicas con regularidad (un perfil de labs activo,
+  4 writeups al año, un proyecto en GitHub…); **1%**, lo suyo lo usan, citan o
+  premian otros (un CVE, un podio, una herramienta con usuarios). Cada
+  afirmación lleva su fuente fechada (ISC2 2025, Fortinet 2025, EF EPI 2025…)
+  o dice **criterio** cuando nadie lo ha medido.
+- **Cuentan pruebas, no horas.** Una prueba es una URL y una fecha en
+  `PRACTICAS` de `app/perfil.py`. Sin URL no cuenta, y lo viejo caduca. Por
+  qué pruebas: en las profesiones, la práctica deliberada explica menos del 1%
+  de las diferencias de rendimiento (meta-análisis de Macnamara, 2014).
+- **Lo que piden los anuncios se mide:** con la base del 9-dic-2026, la
+  práctica con laboratorios aparece en el 12% de tu segmento y en el 39% de los
+  puestos de arriba. Una certificación por su nombre, en el 2% y el 18%.
+- **Habla con el Plan de Carrera.** Con `PLAN_CARRERA["meta"] = "10%"` (por
+  defecto), Carrera reserva hasta un cuarto de tus horas para los hábitos del
+  10% que te faltan. Con `"1%"`, reserva hasta dos quintos y empieza por tu
+  **pico**: el 1% no es 1% en todo, es 10% en lo que define tu rol y un pico en
+  una práctica.
+- **"¿Voy bien?":** `python app/ultra.py elite --registrar` guarda una foto al
+  día. Desde la segunda, el agente compara contra tu punto de partida y contra
+  el ritmo que prometía el plan.
+- **Lo que no sabe, dicho:** el 10% y el 1% son una **rúbrica**, no un
+  percentil medido. No existe un registro de "los mejores de ciberseguridad"
+  contra el cual medirte. Solo un "Top N%" de plataforma (TryHackMe) compara
+  contra una población real.
+
+En Claude Code, la skill **ver-como-vas** (`.claude/skills/ver-como-vas/`) lo
+hace todo de una vez. Di "ver cómo voy" o "hice un CTF". La skill anota tu
+prueba (con su URL), corre `elite` y `carrera`, registra tu foto y te contesta
+con las cifras del informe, sin inventar ninguna.
 
 Dos reglas que hacen que los números signifiquen algo:
 
@@ -96,7 +131,7 @@ Dos reglas que hacen que los números signifiquen algo:
 
 **Interpretación con Claude** (`app/ultragentes/interprete.py`, opcional)
 
-Los cinco agentes miden; **Claude los lee juntos** y te dice qué significan:
+Los seis agentes miden; **Claude los lee juntos** y te dice qué significan:
 qué hallazgos aguantan una decisión, qué se contradice entre agentes (p. ej.
 "la IA que pide tu segmento viene de puestos de datos, no del rol SOC que te
 recomiendan"), qué no permiten concluir los datos y qué hacer esta semana,
@@ -123,7 +158,7 @@ python app/ultra.py interpretar
 python app/ultra.py interpretar --pregunta "¿SOC o GRC?"
 ```
 
-- **Qué sale de tu ordenador:** el texto de los cinco informes (las familias
+- **Qué sale de tu ordenador:** el texto de los seis informes (las familias
   de habilidades que declaras, tu `PLAN_CARRERA`, títulos y empresas de
   vacantes públicas, nombres de cursos) y tu pregunta. Antes de enviar se
   tachan correos y teléfonos. Nada más de `perfil.py`.
@@ -145,7 +180,8 @@ El conocimiento que no se puede contar (precios, temarios, horas) vive en
 el ISC2 *Certified in Cybersecurity* tuvo examen gratis cuatro años y **cerró
 el programa el 20 de mayo de 2026**; el agente lo sabe y no te lo recomienda
 como gratis. Presupuesto, horas por semana y rol objetivo se ajustan en
-`PLAN_CARRERA` de `app/perfil.py` (por defecto: 0 USD, 8 h/semana, 12 meses).
+`PLAN_CARRERA` de `app/perfil.py` (por defecto: 0 USD, 8 h/semana, 12 meses y
+meta `"10%"`).
 
 **Integraciones opcionales (desactivadas por defecto)**
 - Gmail (`app/correo_gmail.py`): deja borradores; leer y enviar exigen permisos
@@ -213,7 +249,11 @@ No hace falta crear `app/datos/`: el código la crea sola al arrancar.
   una entrevista. Los ULTRAGENTES miden tu cobertura con esto: lo que no
   declares, no lo cuentan.
 - `PLAN_CARRERA`: presupuesto en USD, horas de estudio por semana, horizonte
-  en meses y rol objetivo (o `None` para que lo elija el ULTRAGENTE de Roles).
+  en meses, rol objetivo (o `None` para que lo elija el ULTRAGENTE de Roles) y
+  `meta` (`"promedio"`, `"10%"` o `"1%"`: contra quién te mides).
+- `PRACTICAS`: tus **pruebas** de lo que haces, para el ULTRAGENTE del 10%.
+  Cada una es `(practica, tipo, fecha, url, nota)`: un writeup, un perfil de
+  TryHackMe, un CTF, un proyecto en GitHub… Sin URL no cuenta.
 - El resto del archivo (`HABILIDADES`, `AREA_*`, `NIVEL_*`, geografía) **no es
   personal**: es el vocabulario del clasificador. Tócalo solo si quieres afinar
   el criterio.
@@ -266,7 +306,9 @@ python app/enriquecer.py --computrabajo 100 --linkedin 60
 python app/ultra.py                  # lista los agentes y su pregunta
 python app/ultra.py carrera          # tu plan de carrera, en Markdown
 python app/ultra.py mercado --json   # probabilidad de demanda, en JSON
-python app/ultra.py todos --guardar  # los cinco, en app/datos/ultragentes/
+python app/ultra.py todos --guardar  # los seis, en app/datos/ultragentes/
+python app/ultra.py elite            # que hace el 10% de arriba y como vas tu
+python app/ultra.py elite --registrar  # ...y guarda la foto de hoy ("¿voy bien?")
 python app/ultra.py interpretar      # Claude los lee juntos (opcional, de pago)
 ```
 
@@ -315,6 +357,8 @@ python app/test_fantasma.py    # detector de vacantes fantasma (crea la base)
 python app/test_formacion.py   # elegibilidad de cursos (crea la base)
 python app/test_ultragentes.py # estadistica, vocabulario y planificador de los
                                # ULTRAGENTES, con vacantes sinteticas
+python app/test_elite.py       # el ULTRAGENTE del 10%: regla de prueba, escalones,
+                               # habitos que reserva Carrera, trayectoria y skill
 python app/test_interprete.py  # la lectura de Claude SIN llamar a la API:
                                # peticion, comprobacion de citas y cifras,
                                # respuestas declinadas/cortadas, doble clic

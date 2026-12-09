@@ -439,9 +439,44 @@ def nivel_de(competencia: str) -> tuple[str, str]:
 #   rol_objetivo     None = lo elige el ULTRAGENTE de Roles por demanda y
 #                    encaje. O fijalo: "soc", "grc", "pentest", "nube", "iam",
 #                    "ia_seguridad" (ver app/ultragentes/conocimiento.py).
+#   meta             contra quien te mides: "promedio", "10%" o "1%". Con
+#                    "10%" el plan reserva 1/4 de tus horas para los habitos
+#                    del 10% (practicar, escribir, construir...); con "1%",
+#                    2/5 y un pico. Ver `python app/ultra.py elite`.
 PLAN_CARRERA = {
     "presupuesto_usd": 0,
     "horas_semana": 8,
     "meses": 12,
     "rol_objetivo": None,
+    "meta": "10%",
 }
+
+
+# EJEMPLO. Lo que lee el ULTRAGENTE del 10% (`python app/ultra.py elite`, o
+# "ver como voy" en Claude Code): lo que HACES, no lo que sabes. Cada entrada
+# es una PRUEBA que cualquiera puede abrir:
+#
+#   (practica, tipo, fecha, url, nota)
+#
+#   practica  practicar | competir | escribir | construir | certificar |
+#             ingles | comunidad | hallazgos
+#   tipo      lo que vale cada uno esta en app/ultragentes/conocimiento.py
+#             (PRACTICAS_10). Los principales:
+#               practicar   perfil, reto-dificil, percentil ("Top 7%" en la nota)
+#               competir    ctf, podio, percentil
+#               escribir    writeup, articulo, citado
+#               construir   proyecto, contribucion, herramienta-usada
+#               certificar  cert-entrada, cert-avanzada (ademas de CERTIFICACIONES)
+#               ingles      b2, c1, c2 (con la URL del certificado: EF SET es gratis)
+#               comunidad   participacion, charla, organiza
+#               hallazgos   reporte, aceptado, cve
+#   fecha     AAAA-MM-DD de cuando lo HICISTE. Lo viejo caduca a proposito: el
+#             10% se define por lo que haces ahora.
+#   url       sin URL no cuenta: sale en el informe como "dicho, sin prueba".
+#
+# La misma regla que el resto del perfil: pon solo lo que puedas abrir delante
+# de un entrevistador. Las filas que empiezan por EJEMPLO no cuentan.
+PRACTICAS = [
+    ("escribir", "writeup", "2026-01-01", "https://example.com/tu-writeup",
+     "EJEMPLO — borra esta fila y pon tus pruebas reales"),
+]

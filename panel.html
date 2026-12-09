@@ -599,7 +599,7 @@ function Negritas({t}){
   return partes.map((p, i) => i % 2 ? html`<b key=${i}>${p}</b>` : p);
 }
 
-// La lectura de Claude. Los ULTRAGENTES miden; Claude lee los cinco juntos y
+// La lectura de Claude. Los ULTRAGENTES miden; Claude lee los seis juntos y
 // dice que significan. Cada afirmacion trae citas literales de los informes y
 // el servidor comprueba que existan: aqui se ve cuales pasaron (✓) y cuales no
 // (⚠). Ver app/ultragentes/interprete.py.
@@ -652,7 +652,7 @@ function Interprete(){
   return html`
   <div class="tarjeta ia">
     <div class="titulo">Interpretación con Claude</div>
-    <div class="ultra-pregunta">Lee los cinco informes juntos y te dice qué significan. Cada afirmación trae citas literales de los informes, y el sistema comprueba que existan.</div>
+    <div class="ultra-pregunta">Lee los seis informes juntos y te dice qué significan. Cada afirmación trae citas literales de los informes, y el sistema comprueba que existan.</div>
     ${conf && !conf.paquete && html`
       <div class="ultra-avisos"><b>Sin conectar todavía.</b>
         <ul>
@@ -669,7 +669,7 @@ function Interprete(){
         </button>
       </div>
       <div class="ia-meta">Modelo ${conf.modelo} · unos 0,10–0,35 USD por lectura${!conf.credencial_detectada && html` · <b>no detecto credencial</b>: haz <code>ant auth login</code> o define ANTHROPIC_API_KEY`}</div>`}
-    ${enCurso && html`<div class="cargando">Claude está leyendo los cinco informes (uno o dos minutos). Puedes seguir usando el panel.</div>`}
+    ${enCurso && html`<div class="cargando">Claude está leyendo los seis informes (uno o dos minutos). Puedes seguir usando el panel.</div>`}
     ${trabajo && trabajo.estado === 'error' && html`<div class="error">${trabajo.error}</div>`}
     ${error && html`<div class="error">${error}</div>`}
     ${r && i && html`
@@ -755,14 +755,16 @@ function Ultragentes(){
       Cada ULTRAGENTE contesta <b>una sola pregunta</b> y la contesta midiendo las
       vacantes de tu base: probabilidades con su <b>intervalo de confianza</b>,
       certificaciones con <b>precio y fecha de comprobación</b>, y una sección que
-      dice <b>lo que no sabe</b>. El de Plan de Carrera orquesta a los otros cuatro.
+      dice <b>lo que no sabe</b>. El de Plan de Carrera orquesta a los otros cuatro, y
+      <b>El 10%</b> te compara con lo que hace el 10% de arriba de tu rol y lleva tu
+      trayectoria.
     </div>
     <${Interprete}/>
     <div class="ultra-agentes">
       ${lista.map(a => html`
         <button key=${a.clave} class=${'f' + (a.clave === clave ? ' on' : '')}
                 title=${a.pregunta} onClick=${() => setClave(a.clave)}>
-          ${a.nombre.replace('ULTRAGENTE de ', '')}
+          ${a.nombre.replace('ULTRAGENTE de ', '').replace('ULTRAGENTE del ', 'El ')}
         </button>`)}
     </div>
     ${error && html`<div class="error">${error}</div>`}

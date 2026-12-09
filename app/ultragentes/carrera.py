@@ -24,12 +24,14 @@ import re
 
 from nucleo import normalizar, tiene_termino
 
+from . import practicas as pr
 from .base import (Ultragente, aporte, aviso_tarjetas, como_dominio, corpus_por_defecto,
                    familias_con_base, familias_en, pct, sumar_dominio)
 from .brechas import metricas
-from .conocimiento import CERTIFICACIONES, FAMILIAS, ROLES
+from .conocimiento import CERTIFICACIONES, FAMILIAS, PRACTICAS_10, ROLES
 from .mercado import demanda
-from .perfil_ultra import certs_que_ya_tienes, familias_del_perfil, plan_carrera
+from .perfil_ultra import (certificaciones_obtenidas, certs_que_ya_tienes,
+                           familias_del_perfil, plan_carrera, pruebas_declaradas)
 from .roles import medir_roles, roles_de
 
 SEMANAS_POR_MES = 4.33
@@ -270,13 +272,17 @@ class UltragenteCarrera(Ultragente):
     especialidad = ("orquesta Roles, Mercado, Brechas y Certificaciones en un plan "
                     "por fases con el antes y despues de cada paso")
 
-    def ejecutar(self, vacantes: list[dict] | None = None, **_opciones):
+    def ejecutar(self, vacantes: list[dict] | None = None, pruebas: list | None = None,
+                 **_opciones):
         inf = self.informe()
         plan, propio = plan_carrera()
         presupuesto = float(plan.get("presupuesto_usd") or 0)
         horas_semana = float(plan.get("horas_semana") or 8)
         meses = float(plan.get("meses") or 12)
-        horas_totales = horas_semana * SEMANAS_POR_MES * meses
+        meta = plan.get("meta")
+        meta_valida = meta in pr.RESERVA_HABITOS
+        if not meta_valida:
+            meta = pr.META_POR_DEFECTO
 
         from .base import cargar_vacantes
         todas = cargar_vacantes() if vacantes is None else vacantes
@@ -290,6 +296,18 @@ class UltragenteCarrera(Ultragente):
         elegido_por_perfil = plan.get("rol_objetivo") in ROLES
         rol_clave = plan["rol_objetivo"] if elegido_por_perfil else roles[0]["clave"]
         rol = ROLES[rol_clave]
+
+        # 1b. Lo que hace el 10% de ese rol y tu aun no (la misma regla que el
+        # ULTRAGENTE del 10%): una parte de tus horas va a esos habitos y el
+        # plan de cursos se arma con el resto. Sin esto, el plan llenaba todas
+        # las horas con cursos: consumir, que es lo que hace el 90%.
+        lista_pruebas = (pr.leer_pruebas(pruebas_declaradas() if pruebas is None else pruebas)
+                         + pr.pruebas_de_certificaciones(certificaciones_obtenidas()))
+        ev = pr.evaluar(lista_pruebas, rol_clave, tienes)
+        habitos, horas_habitos = pr.habitos(ev, rol_clave, meta, horas_semana)
+        pico = pr.elegir_pico(ev, rol_clave)
+        horas_estudio = max(horas_semana - horas_habitos, 0.0)
+        horas_totales = horas_estudio * SEMANAS_POR_MES * meses
 
         # 2. Las vacantes contra las que se optimiza
         d = demanda(corpus)
@@ -321,7 +339,7 @@ class UltragenteCarrera(Ultragente):
         dominio_final = pasos[-1]["dominio"] if pasos else como_dominio(tienes)
         horas_plan = pasos[-1]["horas_acum"] if pasos else 0
         n_pasos = f"{len(pasos)} paso" + ("" if len(pasos) == 1 else "s")
-        meses_plan = horas_plan / (horas_semana * SEMANAS_POR_MES) if horas_semana else 0
+        meses_plan = horas_plan / (horas_estudio * SEMANAS_POR_MES) if horas_estudio else 0
 
         inf.datos = {
             "rol": rol_clave, "rol_nombre": rol["nombre"],
@@ -336,13 +354,19 @@ class UltragenteCarrera(Ultragente):
             "pasos": [{k: (sorted(v) if isinstance(v, set) else v)
                        for k, v in p.items() if k not in ("menciones", "dominio")}
                       for p in pasos],
+            "horas_plan": horas_plan, "meses_plan": meses_plan,
+            # Lo que habla con el ULTRAGENTE del 10%: la misma regla, en los
+            # dos sentidos (el lee el plan; el plan reserva sus habitos).
+            "meta": meta, "horas_estudio": horas_estudio, "horas_habitos": horas_habitos,
+            "habitos": habitos, "pico": pico,
+            "escalones": {k: v["escalon"] for k, v in ev.items()},
         }
 
         if pasos:
             if objetivo.medido and alc0 is not None:
                 inf.titular = (
                     f"Rol objetivo: {rol['nombre']}. En {n_pasos} (~{horas_plan:.0f} h, "
-                    f"{meses_plan:.1f} meses a {horas_semana:.0f} h/semana, "
+                    f"{meses_plan:.1f} meses a {horas_estudio:g} h/semana de estudio, "
                     f"{pasos[-1]['gasto_acum']:.0f} USD) tus vacantes alcanzables pasan de "
                     f"{pct(alc0)} a {pct(alc1)} y cubres {pct(rol1)} del nucleo del rol "
                     f"(hoy {pct(rol0)}).")
@@ -371,7 +395,7 @@ class UltragenteCarrera(Ultragente):
         if pasos:
             filas = []
             for i, p in enumerate(pasos, 1):
-                mes = p["horas_acum"] / (horas_semana * SEMANAS_POR_MES)
+                mes = p["horas_acum"] / (horas_estudio * SEMANAS_POR_MES)
                 ensena = ", ".join(
                     f"{nombre_fam[f]}"
                     + (f" [pedida {pct(proba[f])}]" if proba.get(f) else "")
@@ -420,6 +444,36 @@ class UltragenteCarrera(Ultragente):
                           "lo que tiene que cubrir el proyecto de portafolio.")
             inf.seccion("Al terminar el plan", texto)
 
+        nombre_meta = {"promedio": "el promedio", "10%": "el 10% de arriba",
+                       "1%": "el 1%"}[meta]
+        if habitos:
+            texto_meta = (
+                f"Tu meta es **{nombre_meta}** (PLAN_CARRERA['meta'] = '{meta}'). De tus "
+                f"{horas_semana:g} h/semana, {horas_habitos:g} van a producir pruebas, "
+                f"que es lo que separa al 10% del resto, y {horas_estudio:g} al plan de "
+                "estudio de arriba. Lo que hace el 10% de tu rol y tu aun no, "
+                "medido con tus pruebas de perfil.py (detalle: `python app/ultra.py "
+                "elite`):")
+            inf.seccion(
+                f"Hacia {nombre_meta}: habitos que el plan reserva", texto_meta,
+                ["Habito", "h/semana", "Hoy", "Hacia", "El 10% (o el 1%)", "Primer paso"],
+                [[h["nombre"] + (" (tu pico)" if h["es_pico"] and meta == "1%" else ""),
+                  f"{h['horas_semana']:g}", h["hoy"], h["hacia"], h["meta_texto"],
+                  h["primer_paso"]] for h in habitos])
+        elif meta != "promedio":
+            inf.seccion(
+                f"Hacia {nombre_meta}",
+                "No hay habito que reservar: o ya tienes nivel 10% en las practicas de "
+                "tu rol, o tus horas no dan para ninguno (sube `horas_semana`). Detalle: "
+                "`python app/ultra.py elite`.")
+        if meta == "1%":
+            c = PRACTICAS_10[pico]
+            inf.seccion(
+                "Tu pico para el 1%",
+                f"El 1% no es 1% en todo: es nivel 10% en lo que define tu rol y un "
+                f"PICO en una practica. Para {rol['nombre']} tu pico es "
+                f"**{c['nombre']}** (hoy: {ev[pico]['escalon']}). El 1% {c['hace_el_1']}.")
+
         inf.seccion("Proyecto de portafolio (fase 2)",
                     rol["proyecto"] + f" Calcula unas {HORAS_PROYECTO} horas. Es lo que "
                     "convierte una certificacion en una conversacion de entrevista.")
@@ -446,6 +500,12 @@ class UltragenteCarrera(Ultragente):
                 f"Esta semana: empieza {p1['nombre']}"
                 + (f" en {p1['url']}" if p1.get("url") else "")
                 + f". Es el paso que mas mercado te abre por hora ({p1['horas']:.0f} h).")
+        if habitos:
+            h1 = habitos[0]
+            inf.recomendaciones.append(
+                f"Desde esta semana, {h1['horas_semana']:g} h/semana para "
+                f"{h1['nombre'].lower()}: {h1['primer_paso']}. Cada prueba (con su URL) "
+                "va a PRACTICAS en app/perfil.py.")
         inf.recomendaciones.append(
             "Al terminar cada paso, anadelo a COMPETENCIAS o CERTIFICACIONES en "
             "app/perfil.py y vuelve a llamar a este agente: el plan se recalcula "
@@ -456,7 +516,13 @@ class UltragenteCarrera(Ultragente):
 
         if not propio:
             inf.advertencias.append(
-                "Sin PLAN_CARRERA en perfil.py: se asumio 0 USD, 8 h/semana y 12 meses.")
+                "Sin PLAN_CARRERA en perfil.py: se asumio 0 USD, 8 h/semana, 12 meses "
+                "y meta '10%'.")
+        if not meta_valida:
+            inf.advertencias.append(
+                f"PLAN_CARRERA['meta'] = {plan.get('meta')!r} no es valida (valen: "
+                + ", ".join(repr(m) for m in pr.RESERVA_HABITOS)
+                + f"): se uso '{pr.META_POR_DEFECTO}'.")
         if sin_precio:
             inf.advertencias.append(
                 "Fuera del plan por precio sin confirmar: " + "; ".join(sin_precio)
@@ -479,8 +545,11 @@ class UltragenteCarrera(Ultragente):
             "curso se reparten entre lo que ensena y una familia se llena con "
             "~20 h (amplia) o ~10 h (acotada). Se respetan requisitos, el nivel "
             "(un 'medium' solo si ya tienes base, dominio >= 50%, en alguna de "
-            "sus familias) y las horas disponibles "
-            f"(h/semana x {SEMANAS_POR_MES} x meses). Se detiene cuando ningun "
+            "sus familias) y las horas de estudio, h/semana de estudio x "
+            f"{SEMANAS_POR_MES} x meses. Las h/semana de estudio son las tuyas menos "
+            "las que la meta reserva para los habitos del 10%: nada con 'promedio', "
+            "hasta un cuarto con '10%' y hasta dos quintos con '1%' (CRITERIO, ver "
+            "`practicas.RESERVA_HABITOS`). Se detiene cuando ningun "
             f"candidato sube la cobertura al menos {pct(GANANCIA_MINIMA, 1)} o tras "
             f"{MAX_PASOS} pasos.")
         if aviso_tarjetas(corpus):
