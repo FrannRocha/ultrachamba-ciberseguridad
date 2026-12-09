@@ -17,13 +17,13 @@ from __future__ import annotations
 from collections import Counter
 from itertools import combinations
 
-from .base import (Corpus, Ultragente, comparar_proporciones, corpus_por_defecto,
-                   familias_en, particion_temporal, pct, texto_de_vacante, wilson)
+from .base import (Corpus, Ultragente, aviso_tarjetas, comparar_proporciones,
+                   corpus_por_defecto, familias_en, particion_temporal, pct,
+                   texto_de_vacante, wilson)
 from .conocimiento import FAMILIAS
 from .perfil_ultra import familias_del_perfil
 
 MINIMO_TENDENCIA = 20      # vacantes por lado para hablar de "sube" o "baja"
-DESCRIPCION_CORTA = 300    # caracteres: por debajo, el anuncio es una tarjeta
 
 
 def familias_por_vacante(vacantes: list[dict]) -> list[set[str]]:
@@ -78,7 +78,6 @@ def demanda(corpus: Corpus) -> dict:
         for a, b in combinations(sorted(fams), 2):
             pares[(a, b)] += 1
 
-    cortas = sum(1 for v in vacs if len(v.get("descripcion") or "") < DESCRIPCION_CORTA)
     return {
         "n": len(vacs), "segmento": corpus.segmento, "ampliado": corpus.ampliado,
         "familias": familias,
@@ -86,7 +85,6 @@ def demanda(corpus: Corpus) -> dict:
         "pares": pares.most_common(8),
         "recientes": len(recientes), "anteriores": len(anteriores),
         "hay_tendencia": hay_tendencia,
-        "descripciones_cortas": cortas,
     }
 
 
@@ -104,8 +102,9 @@ class UltragenteMercado(Ultragente):
     def ejecutar(self, vacantes: list[dict] | None = None, **_opciones):
         inf = self.informe()
         inf.metodo = (
-            "Para cada vacante de ciberseguridad o IA vista en los ultimos 180 dias "
-            "se buscan, como palabra entera en titulo y descripcion, los terminos de "
+            "Para cada vacante de ciberseguridad o IA vista en los ultimos 180 dias, "
+            "con descripcion de al menos 300 caracteres, se buscan, como palabra "
+            "entera en titulo y descripcion, los terminos de "
             "cada familia (`ultragentes/conocimiento.py`). Probabilidad = vacantes "
             "que la mencionan / vacantes del segmento; intervalo de Wilson al 95%. "
             "Tendencia: prueba z de dos proporciones entre los ultimos 30 dias y "
@@ -170,10 +169,25 @@ class UltragenteMercado(Ultragente):
             inf.recomendaciones.append(
                 "Demanda al alza en los ultimos 30 dias: "
                 + ", ".join(f["nombre"] for f in subiendo[:4]) + ".")
-        if not inf.recomendaciones:
-            inf.recomendaciones.append(
-                "Tu perfil ya declara las familias con demanda clara; el siguiente "
-                "paso es demostrarlas (proyecto o certificacion), no aprender otras.")
+        if not huecos:
+            # Con muestras chicas ningun limite inferior pasa del 10%, y eso NO
+            # significa que no te falte nada. Antes este caso decia "tu perfil
+            # ya declara lo que se pide" con IA/ML al 17% sin declarar
+            # (medido el 9-dic-2026 sobre 48 vacantes reales). Se recomienda
+            # lo mas pedido que no tienes, diciendo que la muestra es chica.
+            sin_tener = [f for f in d["familias"]
+                         if f["clave"] not in tienes and f["n"] > 0][:3]
+            if sin_tener:
+                inf.recomendaciones.append(
+                    "Lo mas pedido que tu perfil no declara: "
+                    + "; ".join(f"{f['nombre']} ({pct(f['p'])}, IC {pct(f['lo'])}–"
+                                f"{pct(f['hi'])})" for f in sin_tener)
+                    + ". Con esta muestra ninguna supera con seguridad el 10%: "
+                    "tomalo como direccion, no como prioridad cerrada.")
+            else:
+                inf.recomendaciones.append(
+                    "Tu perfil ya declara todo lo que piden estas vacantes; el "
+                    "siguiente paso es demostrarlo (proyecto o certificacion).")
 
         if d["n"] < 30:
             inf.advertencias.append(
@@ -188,10 +202,7 @@ class UltragenteMercado(Ultragente):
                 f"Sin tendencia: hacen falta {MINIMO_TENDENCIA}+ vacantes en los "
                 f"ultimos 30 dias y {MINIMO_TENDENCIA}+ antes (hay {d['recientes']} "
                 f"y {d['anteriores']}). Con unas semanas de recoleccion aparecera.")
-        if d["descripciones_cortas"] > d["n"] * 0.3:
-            inf.advertencias.append(
-                f"{d['descripciones_cortas']} de {d['n']} anuncios traen menos de "
-                f"{DESCRIPCION_CORTA} caracteres de descripcion (OCC y Computrabajo "
-                "dan solo la tarjeta): la demanda real esta SUBESTIMADA.")
+        if aviso_tarjetas(corpus):
+            inf.advertencias.append(aviso_tarjetas(corpus))
 
         return inf

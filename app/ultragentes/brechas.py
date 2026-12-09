@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 
-from .base import Ultragente, corpus_por_defecto, pct
+from .base import Ultragente, aviso_tarjetas, corpus_por_defecto, pct
 from .conocimiento import FAMILIAS
 from .mercado import familias_por_vacante
 from .perfil_ultra import familias_del_perfil
@@ -23,18 +23,27 @@ from .perfil_ultra import familias_del_perfil
 UMBRAL_ALCANZABLE = 0.5
 
 
-def cobertura(pide: set[str], tienes: set[str]) -> float | None:
+def cobertura(pide: set[str], tienes) -> float | None:
+    """Parte de lo que pide la vacante que cubres.
+
+    `tienes` puede ser un conjunto (lo declarado: cada familia vale 1) o un
+    dominio {familia: 0-1} (lo que deja un plan de estudio a medias; ver
+    `base.aporte`). Con un conjunto el resultado es el mismo de siempre.
+    """
     if not pide:
         return None
+    if isinstance(tienes, dict):
+        return sum(tienes.get(f, 0.0) for f in pide) / len(pide)
     return len(pide & tienes) / len(pide)
 
 
-def metricas(por_vacante: list[set[str]], tienes: set[str]) -> dict:
+def metricas(por_vacante: list[set[str]], tienes) -> dict:
     """Cobertura media y proporcion de vacantes alcanzables para un perfil."""
     cobs = [c for c in (cobertura(p, tienes) for p in por_vacante) if c is not None]
     if not cobs:
         return {"medibles": 0, "media": 0.0, "alcanzables": 0, "p_alcanzables": 0.0}
-    alc = sum(1 for c in cobs if c >= UMBRAL_ALCANZABLE)
+    # El 1e-9 absorbe el redondeo de sumar dominios fraccionarios (0,3+0,2).
+    alc = sum(1 for c in cobs if c >= UMBRAL_ALCANZABLE - 1e-9)
     return {"medibles": len(cobs), "media": sum(cobs) / len(cobs),
             "alcanzables": alc, "p_alcanzables": alc / len(cobs)}
 
@@ -154,4 +163,6 @@ class UltragenteBrechas(Ultragente):
         inf.advertencias.append(
             "Alcanzable no es 'te contratan': es 'tienes de que hablar en la "
             "entrevista'. Tu perfil se mide por lo que DECLARAS en perfil.py.")
+        if aviso_tarjetas(corpus):
+            inf.advertencias.append(aviso_tarjetas(corpus))
         return inf

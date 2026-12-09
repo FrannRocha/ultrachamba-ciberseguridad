@@ -58,7 +58,8 @@ class UltragenteRoles(Ultragente):
 
     def ejecutar(self, vacantes: list[dict] | None = None, **_opciones):
         inf = self.informe()
-        corpus = corpus_por_defecto(vacantes)
+        # Todos los anuncios, con o sin descripcion: el rol se lee del TITULO.
+        corpus = corpus_por_defecto(vacantes, solo_descritas=False)
         tienes = familias_del_perfil()
         roles = medir_roles(corpus.vacantes, tienes)
         inf.datos = {"roles": roles, "n": corpus.n, "segmento": corpus.segmento}

@@ -55,8 +55,13 @@ def fam(texto: str) -> set[str]:
     return familias_en(normalizar(texto), FAMILIAS)
 
 
+# Relleno neutro (no casa con ninguna familia) para que los anuncios sinteticos
+# pasen el minimo de descripcion util, como un anuncio real.
+RELLENO = " Buscamos una persona responsable para sumarse al equipo." * 6
+
+
 def vacante(titulo: str, descripcion: str = "", dias: int = 5, **extra) -> dict:
-    return {"titulo": titulo, "descripcion": descripcion,
+    return {"titulo": titulo, "descripcion": descripcion + RELLENO,
             "primera_vez": (date.today() - timedelta(days=dias)).isoformat(),
             "nivel": "junior", "area": "ciberseguridad", "elegible_mx": 1,
             "ubicacion": "Monterrey, Mexico", "empresa": "Empresa", **extra}
@@ -82,6 +87,7 @@ caso("CONTROL: 'go-to-market' no es el lenguaje Go",
 caso("CONTROL: 'IDs' de empleado no es un IDS",
      "redes" in fam("Gestion de IDs de empleados y altas"), False)
 caso("CONTROL: 'social' no dispara SOC ni nada", fam("Servicio social universitario"), set())
+caso("CONTROL: el relleno de las pruebas no casa con ninguna familia", fam(RELLENO), set())
 caso("'javascript' no cuenta como Java pero si como scripting",
      ("scripting" in fam("Conocimientos de JavaScript")), True)
 caso("ISO 27001 cae en marcos GRC", "grc" in fam("Implementacion de ISO 27001"), True)
@@ -139,6 +145,14 @@ caso("40 vacantes junior abiertas a Mexico: segmento natural, sin ampliar",
      (seg.n, seg.ampliado), (40, False))
 seg = elegir_segmento([vacante("Analista SOC", nivel="senior") for _ in range(40)])
 caso("si no hay junior, se amplia y queda marcado", seg.ampliado, True)
+
+from ultragentes.base import corpus_por_defecto   # noqa: E402
+tarjeta = {**vacante("Analista SOC"), "descripcion": "Analista SOC. Monterrey."}
+c = corpus_por_defecto([tarjeta] + [vacante("Analista SOC", "Splunk") for _ in range(3)])
+caso("una tarjeta sin descripcion no cuenta para medir habilidades...",
+     (c.n, c.sin_descripcion), (3, 1))
+c = corpus_por_defecto([tarjeta] * 4, solo_descritas=False)
+caso("...pero si para medir roles (el titulo siempre esta)", c.n, 4)
 
 # ---------------------------------------------------------------------------
 # BRECHAS: cobertura y desbloqueos
@@ -228,6 +242,67 @@ caso("CONTROL: un curso que el proveedor dice 'para principiantes' es entry",
 
 caso("CONTROL: con 0 USD no se elige algo de 300 USD aunque sea lo unico",
      planificar(obj, set(), caro, presupuesto=0, horas_totales=500, proba={}), [])
+
+# ---------------------------------------------------------------------------
+# DOMINIO: un curso de una hora no da una familia entera (fallo del 9-dic-2026)
+# ---------------------------------------------------------------------------
+from ultragentes.base import (COMO_ENRIQUECER, aporte, aviso_tarjetas,   # noqa: E402
+                              familias_con_base, sumar_dominio)
+
+caso("CONTROL: 1 h sobre IA y seguridad de IA no domina IA (era 100%)",
+     aporte({"ia_ml", "seguridad_ia"}, 1)["ia_ml"] < 0.1, True)
+caso("las horas se reparten: 20 h sobre dos acotadas = 10 h cada una = llenas",
+     aporte({"grc", "privacidad"}, 20), {"grc": 1.0, "privacidad": 1.0})
+caso("una familia amplia necesita el doble: 10 h de nube = 50%",
+     aporte({"nube"}, 10), {"nube": 0.5})
+caso("el dominio se acumula de curso en curso y no pasa de 1",
+     sumar_dominio({"nube": 0.5}, {"nube": 0.75}), {"nube": 1.0})
+caso("sin horas no hay dominio", aporte({"nube"}, 0), {"nube": 0.0})
+caso("tienes base desde 50%", familias_con_base({"nube": 0.5, "redes": 0.49}), {"nube"})
+caso("cobertura con dominio fraccionario",
+     cerca(cobertura({"nube", "redes"}, {"nube": 0.5, "redes": 0.25}), 0.375), True)
+caso("cobertura con conjunto = cobertura con dominio a 1 (compatibilidad)",
+     cobertura({"nube", "redes", "iam"}, {"nube", "redes"}),
+     cobertura({"nube", "redes", "iam"}, {"nube": 1.0, "redes": 1.0}))
+caso("alcanzable aunque 0,3+0,2 no sume exactamente 0,5 en coma flotante",
+     metricas([{"nube"}], {"nube": 0.1 + 0.2 + 0.2})["alcanzables"], 1)
+
+# Un curso cortisimo que "toca" lo mas pedido no gana a uno serio del rol.
+vacs_ia = [vacante("Becario de IA", "machine learning y python") for _ in range(20)]
+relampago = {"id": "r", "nombre": "Relampago", "tipo": "curso", "cubre": {"ia_ml"},
+             "horas": 1.0, "costo": 0.0, "url": None, "requiere": [],
+             "credencial": False, "menciones": [], "nivel": "entry"}
+relampago["aporte"] = aporte(relampago["cubre"], relampago["horas"])
+obj_ia = Objetivo(familias_por_vacante(vacs_ia), ROLES["ia_seguridad"])
+plan_ia = planificar(obj_ia, set(), [relampago], presupuesto=0, horas_totales=500, proba={})
+caso("CONTROL: 1 h de IA ya no vuelve 'alcanzables' a las vacantes de IA",
+     plan_ia[0]["alc_despues"] if plan_ia else 0.0, 0.0)
+caso("cada paso guarda el dominio antes->despues de lo que ensena",
+     bool(plan_ia) and set(plan_ia[0]["cambios"]) == {"ia_ml"}, True)
+
+# Con pocas vacantes del rol, el nucleo del rol pesa en el objetivo.
+obj_mezcla = Objetivo(familias_por_vacante(vacs_ia), ROLES["soc"], peso_rol=0.5)
+siem = {"id": "s", "nombre": "SIEM", "tipo": "curso", "cubre": {"siem"},
+        "horas": 10.0, "costo": 0.0, "url": None, "requiere": [],
+        "credencial": False, "menciones": [], "nivel": "entry"}
+siem["aporte"] = aporte(siem["cubre"], siem["horas"])
+caso("CONTROL: con peso al rol SOC, un curso de SIEM mejora el objetivo aunque "
+     "el segmento no pida SIEM",
+     obj_mezcla.valor(siem["aporte"]) > obj_mezcla.valor({}), True)
+caso("...y sin peso al rol, no", Objetivo(familias_por_vacante(vacs_ia),
+                                          ROLES["soc"]).valor(siem["aporte"]), 0.0)
+caso("sin vacantes medibles el objetivo es solo el rol",
+     Objetivo([], ROLES["soc"], peso_rol=0.5).peso_rol, 1.0)
+
+# El aviso de tarjetas dice que hacer con CADA fuente.
+c_aviso = Corpus([], "x", sin_descripcion=3,
+                 sin_descripcion_por_fuente={"linkedin": 2, "ficha-corta": 1})
+t_aviso = aviso_tarjetas(c_aviso) or ""
+caso("el aviso manda a enriquecer LinkedIn con su comando",
+     COMO_ENRIQUECER["linkedin"] in t_aviso, True)
+caso("CONTROL: no manda a enriquecer lo que ya se leyo y es corto",
+     "ya se leyeron en su ficha" in t_aviso and "--computrabajo" not in t_aviso, True)
+caso("sin anuncios cortos no hay aviso", aviso_tarjetas(Corpus([], "x")), None)
 
 # ---------------------------------------------------------------------------
 # LOS CINCO, de punta a punta, sin datos y con datos: nunca revientan

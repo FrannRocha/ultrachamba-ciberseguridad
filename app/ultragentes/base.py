@@ -161,6 +161,45 @@ def familias_en(texto_n: str, familias: dict[str, dict]) -> set[str]:
             if any(tiene_termino(texto_n, t) for t in f["terminos"])}
 
 
+def aporte(cubre, horas: float) -> dict[str, float]:
+    """Dominio (0-1) que deja en cada familia un curso de `horas` horas.
+
+    Las horas se reparten a partes iguales entre lo que ensena, y cada
+    familia se llena a razon de `conocimiento.horas_para_dominar`. Ver alli
+    por que existe y que supuesto encierra.
+    """
+    from .conocimiento import horas_para_dominar
+    cubre = list(cubre or [])
+    if not cubre:
+        return {}
+    por_familia = max(float(horas or 0), 0.0) / len(cubre)
+    return {f: min(1.0, por_familia / horas_para_dominar(f)) for f in cubre}
+
+
+def como_dominio(tienes) -> dict[str, float]:
+    """Un conjunto de familias declaradas pasa a dominio 1 en cada una."""
+    if isinstance(tienes, dict):
+        return dict(tienes)
+    return {f: 1.0 for f in tienes or ()}
+
+
+def sumar_dominio(dominio: dict[str, float], ap: dict[str, float]) -> dict[str, float]:
+    salida = dict(dominio)
+    for f, a in ap.items():
+        salida[f] = min(1.0, salida.get(f, 0.0) + a)
+    return salida
+
+
+UMBRAL_BASE = 0.5   # dominio a partir del cual una familia "ya la tienes"
+
+
+def familias_con_base(dominio) -> set[str]:
+    """Las familias que ya puedes declarar: dominio >= UMBRAL_BASE."""
+    if not isinstance(dominio, dict):
+        return set(dominio or ())
+    return {f for f, d in dominio.items() if d >= UMBRAL_BASE}
+
+
 def texto_de_vacante(v: dict) -> str:
     return normalizar(f"{v.get('titulo') or ''} {v.get('descripcion') or ''}")
 
@@ -172,6 +211,12 @@ AREAS_DEL_MERCADO = ("ciberseguridad", "ciber-ia", "ia")
 NIVELES_DE_ENTRADA = ("practicas", "junior")
 MINIMO_SEGMENTO = 30      # por debajo, el segmento se amplia y se avisa
 DIAS_DE_MERCADO = 180     # lo de hace mas de medio ano ya no es "el mercado"
+# Por debajo de esto el anuncio es la TARJETA del listado, no el anuncio:
+# OCC y Computrabajo entran asi hasta que `enriquecer.py` trae la ficha.
+# Medido el 9-dic-2026 sobre una recoleccion real: 88 de 123 vacantes de
+# ciberseguridad e IA eran tarjetas. Contarlas como "no piden SIEM" hundia
+# todas las probabilidades a la mitad o menos; no se cuentan, y se dice.
+DESCRIPCION_UTIL = 300
 
 
 def _fecha(v: dict) -> date | None:
@@ -191,9 +236,9 @@ def cargar_vacantes(dias: int = DIAS_DE_MERCADO) -> list[dict]:
     marcas = ",".join("?" * len(AREAS_DEL_MERCADO))
     with conexion() as con:
         filas = con.execute(
-            f"""SELECT id, titulo, empresa, ubicacion, descripcion, publicado,
+            f"""SELECT id, titulo, empresa, fuente, ubicacion, descripcion, publicado,
                        primera_vez, ultima_vez, nivel, area, modalidad,
-                       elegible_mx, ver_estado
+                       elegible_mx, ver_estado, descripcion_fecha
                 FROM vacantes
                 WHERE area IN ({marcas})
                   AND COALESCE(primera_vez, publicado, '') >= ?""",
@@ -208,6 +253,8 @@ class Corpus:
     segmento: str
     ampliado: bool = False
     total_disponible: int = 0
+    sin_descripcion: int = 0   # tarjetas que no se contaron
+    sin_descripcion_por_fuente: dict = field(default_factory=dict)
 
     @property
     def n(self) -> int:
@@ -239,10 +286,72 @@ def elegir_segmento(todas: list[dict], minimo: int = MINIMO_SEGMENTO) -> Corpus:
     return Corpus([], "vacio", total_disponible=len(todas))   # pragma: no cover
 
 
-def corpus_por_defecto(vacantes: list[dict] | None = None) -> Corpus:
-    """El corpus de tu segmento. `vacantes` permite inyectar datos en las pruebas."""
+def tiene_descripcion(v: dict) -> bool:
+    return len(v.get("descripcion") or "") >= DESCRIPCION_UTIL
+
+
+def corpus_por_defecto(vacantes: list[dict] | None = None,
+                       solo_descritas: bool = True) -> Corpus:
+    """El corpus de tu segmento. `vacantes` permite inyectar datos en las pruebas.
+
+    `solo_descritas`: para medir HABILIDADES solo valen los anuncios con
+    descripcion (ver DESCRIPCION_UTIL). Para medir ROLES valen todos: el
+    titulo siempre esta.
+    """
     todas = cargar_vacantes() if vacantes is None else vacantes
-    return elegir_segmento(todas)
+    if not solo_descritas:
+        return elegir_segmento(todas)
+    utiles = [v for v in todas if tiene_descripcion(v)]
+    c = elegir_segmento(utiles)
+    c.sin_descripcion = len(todas) - len(utiles)
+    por_fuente: dict[str, int] = {}
+    for v in todas:
+        if not tiene_descripcion(v):
+            # Si la ficha ya se leyo y aun asi es corta, no hay nada que traer:
+            # se cuenta aparte para no mandar a enriquecer lo ya enriquecido.
+            f = ("ficha-corta" if v.get("descripcion_fecha")
+                 else (v.get("fuente") or "desconocida").split(":")[0])
+            por_fuente[f] = por_fuente.get(f, 0) + 1
+    c.sin_descripcion_por_fuente = por_fuente
+    return c
+
+
+# Que hacer con las tarjetas de cada fuente. Computrabajo y LinkedIn se leen
+# por HTTP (`enriquecer.py`, ya dentro del ciclo diario); OCC e Indeed bloquean
+# al robot y solo se leen desde el navegador.
+COMO_ENRIQUECER = {
+    "computrabajo": "`python app/enriquecer.py --computrabajo 100`",
+    "linkedin": "`python app/enriquecer.py --linkedin 60`",
+    "occ": "abrir las fichas desde el navegador (`detalle_occ.js`)",
+    "indeed": "abrir las fichas desde el navegador (`detalle_indeed.js`)",
+}
+
+
+def aviso_tarjetas(corpus: Corpus) -> str | None:
+    """La advertencia comun cuando se dejaron fuera anuncios sin descripcion."""
+    if not corpus.sin_descripcion:
+        return None
+    texto = (f"{corpus.sin_descripcion} anuncios de la base tienen menos de "
+             f"{DESCRIPCION_UTIL} caracteres de descripcion y no se contaron para "
+             "habilidades: contarlos como 'no lo piden' subestimaria la demanda.")
+    por_fuente = corpus.sin_descripcion_por_fuente or {}
+    pasos = [f"{n} de {f}: {COMO_ENRIQUECER[f]}"
+             for f, n in sorted(por_fuente.items(), key=lambda x: -x[1])
+             if f in COMO_ENRIQUECER]
+    cortas = por_fuente.get("ficha-corta", 0)
+    otras = sum(n for f, n in por_fuente.items()
+                if f not in COMO_ENRIQUECER and f != "ficha-corta")
+    if pasos:
+        texto += " Para traer su descripcion: " + "; ".join(pasos) + "."
+    if cortas:
+        texto += (f" {cortas} ya se leyeron en su ficha y el anuncio es asi de corto: "
+                  "no hay mas que traer.")
+    if otras:
+        texto += f" Otras {otras} son de fuentes que solo publican la tarjeta."
+    if not por_fuente:
+        texto += (" Para traer su descripcion: `python app/enriquecer.py "
+                  "--computrabajo 100 --linkedin 60` (el ciclo diario ya lo hace).")
+    return texto
 
 
 def particion_temporal(vacantes: list[dict], dias_recientes: int = 30,

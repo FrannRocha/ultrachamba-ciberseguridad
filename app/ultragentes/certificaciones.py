@@ -18,7 +18,8 @@ from __future__ import annotations
 
 from nucleo import tiene_termino
 
-from .base import Ultragente, corpus_por_defecto, pct, texto_de_vacante, wilson
+from .base import (Ultragente, aporte, aviso_tarjetas, como_dominio, corpus_por_defecto,
+                   pct, sumar_dominio, texto_de_vacante, wilson)
 from .brechas import metricas
 from .conocimiento import CERTIFICACIONES, FAMILIAS
 from .mercado import familias_por_vacante
@@ -53,7 +54,12 @@ def evaluar(vacantes: list[dict], tienes: set[str], presupuesto: float,
         if clave in ya:
             continue
         nuevas = set(c["cubre"]) - tienes
-        despues = metricas(por_vacante, tienes | nuevas)
+        horas = c.get("horas") or 20
+        # El temario cuenta con las horas que de verdad le dedica a cada
+        # familia (ver `conocimiento.horas_para_dominar`), no entero por
+        # nombrarlo: una cert de 10 h sobre tres familias no las domina.
+        ap = aporte(c["cubre"], horas)
+        despues = metricas(por_vacante, sumar_dominio(como_dominio(tienes), ap))
         x = menciones(textos, c) if n else 0
         p, lo, hi = wilson(x, n) if n else (0.0, 0.0, 1.0)
         d_alc = despues["p_alcanzables"] - base["p_alcanzables"]
@@ -63,15 +69,15 @@ def evaluar(vacantes: list[dict], tienes: set[str], presupuesto: float,
         else:
             # Sin vacantes que medir: cuantas familias nuevas ensena. Peor que
             # medir, mejor que nada, y el informe lo advierte.
-            puntos = 10 * len(nuevas)
-        horas = c.get("horas") or 20
+            puntos = 10 * sum(ap.get(f, 0) for f in nuevas)
         salida.append({
             "clave": clave, "nombre": c["nombre"], "emisor": c["emisor"],
             "nivel": c["nivel"], "costo_usd": c.get("costo_usd"),
             "costo_nota": c.get("costo_nota", ""), "horas": horas,
             "alcance": alcance_economico(c, presupuesto),
             "menciones": x, "p_mencion": p, "lo": lo, "hi": hi,
-            "nuevas": sorted(nuevas), "d_alcanzables": d_alc, "d_media": d_media,
+            "nuevas": sorted(nuevas), "dominio": {f: round(ap[f], 2) for f in sorted(nuevas)},
+            "d_alcanzables": d_alc, "d_media": d_media,
             "puntos": round(puntos, 2),
             "por_10h": round(10 * puntos / horas, 2),
             "ruta_gratis": c.get("ruta_gratis"), "comprobado": c.get("comprobado"),
@@ -123,14 +129,18 @@ class UltragenteCertificaciones(Ultragente):
             return [[s["nombre"], s["nivel"], _costo(s), s["horas"], s["alcance"],
                      f"{s['menciones']} ({pct(s['p_mencion'], 1)})",
                      f"+{pct(s['d_alcanzables'], 1)}",
-                     ", ".join(nombre_fam[f] for f in s["nuevas"][:3]) or "nada nuevo",
+                     ", ".join(f"{nombre_fam[f]} {pct(s['dominio'].get(f, 0))}"
+                               for f in sorted(s["nuevas"], key=lambda f: -s["dominio"].get(f, 0))[:3])
+                     or "nada nuevo",
                      s["por_10h"]] for s in lista]
 
         columnas = ["Certificacion", "Nivel", "Examen", "Horas", "Para ti",
                     "La piden por nombre", "Alcanzables", "Te ensena", "Valor/10h"]
         if posibles:
             inf.seccion("Las que puedes sacar con tu presupuesto",
-                        "Ordenadas por el mercado que te abren.", columnas,
+                        "Ordenadas por el mercado que te abren. En 'Te ensena', el "
+                        "dominio que te deja cada familia con las horas del temario.",
+                        columnas,
                         tabla(posibles[:8]))
         otras = [f for f in filas if f not in posibles]
         if otras:
@@ -181,7 +191,11 @@ class UltragenteCertificaciones(Ultragente):
             "Para cada certificacion de `conocimiento.CERTIFICACIONES`: menciones = "
             "vacantes que la nombran (palabra entera); 'Alcanzables' = cuanto sube "
             "el % de vacantes con cobertura >= 50% si anadieras a tu perfil las "
-            "familias de su temario. Puntos = 100*Δalcanzables + 50*Δcobertura "
+            "familias de su temario, cada una con el dominio que dan sus horas "
+            "(horas repartidas entre lo que ensena; ~20 h llenan una familia "
+            "amplia y ~10 h una acotada, ver `conocimiento.horas_para_dominar`). Puntos = 100*Δalcanzables + 50*Δcobertura "
             "media + 100*P(la piden por nombre). Valor/10h = puntos por cada 10 "
             "horas de estudio.")
+        if aviso_tarjetas(corpus):
+            inf.advertencias.append(aviso_tarjetas(corpus))
         return inf

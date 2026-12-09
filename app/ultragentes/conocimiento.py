@@ -502,3 +502,32 @@ CERTIFICACIONES: dict[str, dict] = {
 # presupuesto cero cualquier costo es un muro, asi que el plan NO elige nada de
 # pago si `presupuesto_usd` es 0: no es una penalizacion, es un filtro.
 HORAS_POR_DOLAR = 0.2
+
+
+# ---------------------------------------------------------------------------
+# DOMINIO: cuanto ensena de verdad un curso de cada familia.
+#
+# EL FALLO QUE LO TRAJO (9-dic-2026). La cobertura era binaria: si un curso
+# MENCIONABA una familia, el plan la daba por dominada. "Red Teaming LLM
+# Applications" (1 hora) contaba como "IA y aprendizaje automatico" completa y
+# subia las vacantes alcanzables de 34% a 63% --las de "AI-Native Engineer" y
+# "Analista de Datos" incluidas--. Con una hora no se defiende eso en ninguna
+# entrevista.
+#
+# Ahora cada familia necesita unas horas para contar entera, y las horas de un
+# curso se REPARTEN entre lo que ensena: un curso de 20 h sobre dos familias
+# pone 10 h en cada una. El dominio de una familia (0 a 1) se acumula de curso
+# en curso. Las del perfil declarado valen 1.
+#
+# Es un SUPUESTO, dicho en voz alta: ~20 h para defender en una entrevista de
+# ENTRADA una familia amplia (IA, datos, nube, programar...) y ~10 h para una
+# acotada (concientizacion, privacidad, un marco...). No mide experiencia: mide
+# si tienes de que hablar. Cambialo aqui y todo el plan se recalcula.
+HORAS_DOMINIO_AMPLIA = 20.0
+HORAS_DOMINIO_ACOTADA = 10.0
+FAMILIAS_AMPLIAS = {"ia_ml", "datos", "nube", "scripting", "redes", "sistemas",
+                    "ofensiva", "appsec"}
+
+
+def horas_para_dominar(familia: str) -> float:
+    return HORAS_DOMINIO_AMPLIA if familia in FAMILIAS_AMPLIAS else HORAS_DOMINIO_ACOTADA

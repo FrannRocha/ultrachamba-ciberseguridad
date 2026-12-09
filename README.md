@@ -81,6 +81,19 @@ sabe** (muestra chica, precio sin comprobar) y el método.
 | `certificaciones` | ¿Qué certificación da más mercado por hora y por dólar? Por nombre y por temario, con precio, fuente y fecha de comprobación. |
 | `carrera` | **El plan de carrera**: orquesta a los cuatro y arma fases (0-3, 3-6, 6-12 meses) con el antes y después de cada paso, respetando presupuesto, requisitos, nivel y horas. |
 
+Dos reglas que hacen que los números signifiquen algo:
+
+- **Las habilidades se miden solo en anuncios con descripción** (300+
+  caracteres). Una tarjeta de listado de 200 caracteres no dice "SIEM" aunque
+  el puesto lo pida; contarla como "no lo piden" subestima la demanda. Por eso
+  `enriquecer.py` trae la descripción completa de la ficha (Computrabajo y
+  LinkedIn), y la recolección siguiente ya no la pisa con la tarjeta.
+- **Un curso no da una habilidad entera por mencionarla.** Sus horas se
+  reparten entre lo que enseña, y una familia se llena con ~20 h si es amplia
+  (IA, datos, nube, programar…) o ~10 h si es acotada. Un curso de una hora
+  sobre LLM deja 2,5% de "IA y aprendizaje automático", no 100%. El plan dice,
+  al final, qué podrás declarar en tu perfil y qué quedará a medias.
+
 El conocimiento que no se puede contar (precios, temarios, horas) vive en
 `app/ultragentes/conocimiento.py` con su fuente y su fecha. Ejemplo de por qué:
 el ISC2 *Certified in Cybersecurity* tuvo examen gratis cuatro años y **cerró
@@ -199,6 +212,9 @@ python app/generar_todo.py    # regenera dashboard y bóveda
 python app/salud.py           # comprobaciones de integridad de los datos
 python app/cursos.py --cargar # carga el catalogo de cursos comprobado a mano
                               # (el ciclo diario ya lo hace en el paso "formacion")
+python app/enriquecer.py --computrabajo 100 --linkedin 60
+                              # trae la descripcion completa de las fichas
+                              # (el ciclo diario ya lo hace en "enriquecer")
 
 # ULTRAGENTES (tambien en el panel, pestana "Ultragentes")
 python app/ultra.py                  # lista los agentes y su pregunta
@@ -252,6 +268,9 @@ python app/test_fantasma.py    # detector de vacantes fantasma (crea la base)
 python app/test_formacion.py   # elegibilidad de cursos (crea la base)
 python app/test_ultragentes.py # estadistica, vocabulario y planificador de los
                                # ULTRAGENTES, con vacantes sinteticas
+python app/test_enriquecer.py  # descripcion de la ficha (JSON-LD), que la
+                               # recoleccion no la pise y el 429 de LinkedIn;
+                               # base temporal y red falsa, no sale a internet
 python app/test_indeed.py      # sin INDEED_API_KEY dice «NO EJECUTADO» y sale con 0;
                                # CON clave hace peticiones REALES a Indeed
 ```

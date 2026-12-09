@@ -24,7 +24,8 @@ import re
 
 from nucleo import normalizar, tiene_termino
 
-from .base import Ultragente, corpus_por_defecto, familias_en, pct
+from .base import (Ultragente, aporte, aviso_tarjetas, como_dominio, corpus_por_defecto,
+                   familias_con_base, familias_en, pct, sumar_dominio)
 from .brechas import metricas
 from .conocimiento import CERTIFICACIONES, FAMILIAS, ROLES
 from .mercado import demanda
@@ -33,7 +34,12 @@ from .roles import medir_roles, roles_de
 
 SEMANAS_POR_MES = 4.33
 MAX_PASOS = 8
-MINIMO_VACANTES_ROL = 15     # menos que esto y el plan se optimiza para el segmento
+MINIMO_VACANTES_ROL = 15     # menos que esto y el plan mezcla segmento y nucleo del rol
+# Con pocas vacantes del rol, el objetivo es mitad mercado del segmento y mitad
+# nucleo del rol. Sin esto el titular decia "Rol objetivo: SOC" y el plan
+# ponia SIEM en el paso 7 con +1%: optimizaba el segmento entero y el rol solo
+# era una etiqueta (medido el 9-dic-2026, con 5 vacantes SOC de 48).
+PESO_ROL_SIN_VACANTES = 0.5
 GANANCIA_MINIMA = 0.002      # por debajo, el paso no mueve nada medible
 HORAS_PROYECTO = 30
 BONO_CREDENCIAL = 1.15       # a igual ganancia, mejor algo que se pone en el CV
@@ -88,6 +94,7 @@ def candidatos(tienes_certs: set[str], presupuesto: float) -> tuple[list[dict], 
                        [f"cert:{r}" for r in c.get("requiere", [])],
                        "credencial": True, "menciones": c["menciones"],
                        "nivel": c.get("nivel") or "entry"})
+        salida[-1]["aporte"] = aporte(salida[-1]["cubre"], salida[-1]["horas"])
 
     todas_menciones = [(m, f"cert:{k}") for k, c in CERTIFICACIONES.items()
                        for m in c["menciones"] if len(m) > 4]
@@ -119,57 +126,84 @@ def candidatos(tienes_certs: set[str], presupuesto: float) -> tuple[list[dict], 
                        "url": cu.get("url"), "requiere": [],
                        "credencial": credencial, "menciones": [],
                        "nivel": cu.get("nivel") or "entry"})
+        salida[-1]["aporte"] = aporte(salida[-1]["cubre"], salida[-1]["horas"])
     return salida, sin_precio
 
 
 class Objetivo:
-    """La medida de exito del plan: cobertura de las vacantes de tu rol.
+    """La medida de exito del plan.
 
-    Sin vacantes suficientes cae a una medida a priori: las familias del rol
-    pesadas (nucleo 1, complemento 0,5). El informe dice cual se uso.
+    Tres casos, y el informe dice cual se uso:
+      - el rol tiene vacantes de sobra (>= MINIMO_VACANTES_ROL): cobertura
+        media de ESAS vacantes;
+      - hay vacantes del segmento pero pocas del rol: mitad cobertura del
+        segmento, mitad nucleo del rol (`peso_rol`);
+      - no hay vacantes medibles: solo el nucleo del rol, pesado a priori
+        (nucleo 1, complemento 0,5).
+
+    Todo se mide sobre un DOMINIO {familia: 0-1}, no sobre un conjunto: un
+    curso de una hora no vale lo mismo que uno de cuarenta. Ver
+    `base.aporte`.
     """
 
-    def __init__(self, por_vacante: list[set[str]], rol: dict):
+    def __init__(self, por_vacante: list[set[str]], rol: dict, peso_rol: float = 0.0):
         self.por_vacante = por_vacante
         medibles = sum(1 for p in por_vacante if p)
         self.medido = medibles >= 10
+        self.peso_rol = peso_rol if self.medido else 1.0
         self.pesos = {f: 1.0 for f in rol["nucleo"]}
         self.pesos.update({f: 0.5 for f in rol["complemento"] if f not in self.pesos})
 
-    def valor(self, tienes: set[str]) -> float:
-        if self.medido:
-            return metricas(self.por_vacante, tienes)["media"]
+    def del_rol(self, dominio) -> float:
+        """Cuanto del nucleo (y complemento) del rol cubres, de 0 a 1."""
+        d = como_dominio(dominio)
         total = sum(self.pesos.values()) or 1
-        return sum(w for f, w in self.pesos.items() if f in tienes) / total
+        return sum(w * d.get(f, 0.0) for f, w in self.pesos.items()) / total
 
-    def alcanzables(self, tienes: set[str]) -> float | None:
-        return metricas(self.por_vacante, tienes)["p_alcanzables"] if self.medido else None
+    def mercado(self, dominio) -> float | None:
+        if not self.medido:
+            return None
+        return metricas(self.por_vacante, como_dominio(dominio))["media"]
+
+    def valor(self, dominio) -> float:
+        rol = self.del_rol(dominio)
+        if not self.medido:
+            return rol
+        return (1 - self.peso_rol) * self.mercado(dominio) + self.peso_rol * rol
+
+    def alcanzables(self, dominio) -> float | None:
+        if not self.medido:
+            return None
+        return metricas(self.por_vacante, como_dominio(dominio))["p_alcanzables"]
 
 
-def nivel_alcanzable(c: dict, tienes: set[str]) -> bool:
+def nivel_alcanzable(c: dict, tienes) -> bool:
     """¿Tienes base para este paso? La regla de los niveles entry/medium.
 
       entry     siempre.
-      medium    si ya cubres ALGUNA de las familias que ensena: un curso
-                intermedio de AppSec sin nada de AppSec ni de web es tiempo
-                perdido aunque "suba la cobertura" sobre el papel.
-      advanced  si ya cubres al menos la MITAD de lo que ensena.
+      medium    si ya tienes base (dominio >= 50%) en ALGUNA de las familias
+                que ensena: un curso intermedio de AppSec sin nada de AppSec
+                ni de web es tiempo perdido aunque "suba la cobertura" sobre
+                el papel.
+      advanced  si ya tienes base en al menos la MITAD de lo que ensena.
+
+    `tienes` puede ser el conjunto declarado o un dominio a medio construir.
     """
     nivel = c.get("nivel") or "entry"
     if nivel == "entry":
         return True
-    comunes = len(c["cubre"] & tienes)
+    comunes = len(c["cubre"] & familias_con_base(tienes))
     if nivel == "medium":
         return comunes > 0
     return 2 * comunes >= len(c["cubre"])
 
 
-def planificar(objetivo: Objetivo, tienes: set[str], cands: list[dict],
+def planificar(objetivo: Objetivo, tienes, cands: list[dict],
                presupuesto: float, horas_totales: float,
                proba: dict[str, float]) -> list[dict]:
-    """El voraz: en cada paso, lo que mas cobertura anade por hora."""
+    """El voraz: en cada paso, lo que mas sube el objetivo por hora."""
     elegidos: list[dict] = []
-    actual = set(tienes)
+    actual = como_dominio(tienes)
     gastado, horas = 0.0, 0.0
     hechos: set[str] = set()
     restantes = list(cands)
@@ -185,7 +219,8 @@ def planificar(objetivo: Objetivo, tienes: set[str], cands: list[dict],
                 continue
             if horas + c["horas"] > horas_totales and elegidos:
                 continue
-            ganancia = objetivo.valor(actual | c["cubre"]) - v0
+            ap = c.get("aporte") or aporte(c["cubre"], c["horas"])
+            ganancia = objetivo.valor(sumar_dominio(actual, ap)) - v0
             if ganancia < GANANCIA_MINIMA:
                 continue
             ratio = ganancia / max(c["horas"], 1)
@@ -195,17 +230,27 @@ def planificar(objetivo: Objetivo, tienes: set[str], cands: list[dict],
                 mejor, mejor_ratio = c, ratio
         if not mejor:
             break
-        nuevas = mejor["cubre"] - actual
-        antes_alc = objetivo.alcanzables(actual)
-        actual |= mejor["cubre"]
+        ap = mejor.get("aporte") or aporte(mejor["cubre"], mejor["horas"])
+        nuevo = sumar_dominio(actual, ap)
+        # Que cambia de verdad en cada familia: antes -> despues del paso.
+        cambios = {f: (actual.get(f, 0.0), nuevo[f]) for f in ap
+                   if nuevo[f] > actual.get(f, 0.0) + 1e-9}
+        paso = {**mejor,
+                "nuevas": sorted(cambios, key=lambda f: -proba.get(f, 0)),
+                "cambios": cambios,
+                "antes": v0, "despues": objetivo.valor(nuevo),
+                "mercado_antes": objetivo.mercado(actual),
+                "mercado_despues": objetivo.mercado(nuevo),
+                "rol_antes": objetivo.del_rol(actual), "rol_despues": objetivo.del_rol(nuevo),
+                "alc_antes": objetivo.alcanzables(actual),
+                "alc_despues": objetivo.alcanzables(nuevo)}
+        actual = nuevo
         horas += mejor["horas"]
         gastado += mejor["costo"]
         hechos.add(mejor["id"])
         restantes.remove(mejor)
-        elegidos.append({**mejor, "nuevas": sorted(nuevas, key=lambda f: -proba.get(f, 0)),
-                         "antes": v0, "despues": objetivo.valor(actual),
-                         "alc_antes": antes_alc, "alc_despues": objetivo.alcanzables(actual),
-                         "horas_acum": horas, "gasto_acum": gastado})
+        paso.update(horas_acum=horas, gasto_acum=gastado, dominio=dict(actual))
+        elegidos.append(paso)
     return elegidos
 
 
@@ -233,12 +278,15 @@ class UltragenteCarrera(Ultragente):
         meses = float(plan.get("meses") or 12)
         horas_totales = horas_semana * SEMANAS_POR_MES * meses
 
-        corpus = corpus_por_defecto(vacantes)
+        from .base import cargar_vacantes
+        todas = cargar_vacantes() if vacantes is None else vacantes
+        corpus = corpus_por_defecto(todas)                 # habilidades: con descripcion
+        titulos = corpus_por_defecto(todas, solo_descritas=False)   # roles: todas
         tienes = familias_del_perfil()
         nombre_fam = {k: f["nombre"] for k, f in FAMILIAS.items()}
 
-        # 1. El rol objetivo
-        roles = medir_roles(corpus.vacantes, tienes)
+        # 1. El rol objetivo (por titulo: valen tambien las tarjetas)
+        roles = medir_roles(titulos.vacantes, tienes)
         elegido_por_perfil = plan.get("rol_objetivo") in ROLES
         rol_clave = plan["rol_objetivo"] if elegido_por_perfil else roles[0]["clave"]
         rol = ROLES[rol_clave]
@@ -249,13 +297,16 @@ class UltragenteCarrera(Ultragente):
         del_rol = [p for v, p in zip(corpus.vacantes, por_vacante_todo)
                    if rol_clave in roles_de(v.get("titulo") or "")]
         if len(del_rol) >= MINIMO_VACANTES_ROL:
-            por_vacante, sobre = del_rol, f"las {len(del_rol)} vacantes de {rol['nombre']}"
+            por_vacante, peso_rol = del_rol, 0.0
+            sobre = f"las {len(del_rol)} vacantes de {rol['nombre']}"
         else:
-            por_vacante = por_vacante_todo
-            sobre = (f"las {corpus.n} vacantes de tu segmento" if corpus.n else
+            por_vacante, peso_rol = por_vacante_todo, PESO_ROL_SIN_VACANTES
+            sobre = (f"las {corpus.n} vacantes de tu segmento (solo {len(del_rol)} son "
+                     f"de {rol['nombre']}: el plan pesa {pct(PESO_ROL_SIN_VACANTES)} "
+                     "el nucleo del rol)" if corpus.n else
                      "ninguna vacante: la base aun no tiene recoleccion")
         proba = {f["clave"]: f["p"] for f in d["familias"]}
-        objetivo = Objetivo(por_vacante, rol)
+        objetivo = Objetivo(por_vacante, rol, peso_rol)
 
         # 3. Candidatos y plan
         cands, sin_precio = candidatos(certs_que_ya_tienes(), presupuesto)
@@ -265,6 +316,9 @@ class UltragenteCarrera(Ultragente):
         final = pasos[-1]["despues"] if pasos else inicio
         alc0 = objetivo.alcanzables(tienes)
         alc1 = pasos[-1]["alc_despues"] if pasos else alc0
+        rol0 = objetivo.del_rol(tienes)
+        rol1 = pasos[-1]["rol_despues"] if pasos else rol0
+        dominio_final = pasos[-1]["dominio"] if pasos else como_dominio(tienes)
         horas_plan = pasos[-1]["horas_acum"] if pasos else 0
         n_pasos = f"{len(pasos)} paso" + ("" if len(pasos) == 1 else "s")
         meses_plan = horas_plan / (horas_semana * SEMANAS_POR_MES) if horas_semana else 0
@@ -274,10 +328,14 @@ class UltragenteCarrera(Ultragente):
             "rol_desde_perfil": elegido_por_perfil,
             "presupuesto_usd": presupuesto, "horas_semana": horas_semana,
             "medido": objetivo.medido, "sobre": sobre,
+            "peso_rol": objetivo.peso_rol,
             "cobertura_inicio": inicio, "cobertura_final": final,
             "alcanzables_inicio": alc0, "alcanzables_final": alc1,
+            "rol_inicio": rol0, "rol_final": rol1,
+            "dominio_final": {f: round(v, 2) for f, v in sorted(dominio_final.items())},
             "pasos": [{k: (sorted(v) if isinstance(v, set) else v)
-                       for k, v in p.items() if k != "menciones"} for p in pasos],
+                       for k, v in p.items() if k not in ("menciones", "dominio")}
+                      for p in pasos],
         }
 
         if pasos:
@@ -286,11 +344,12 @@ class UltragenteCarrera(Ultragente):
                     f"Rol objetivo: {rol['nombre']}. En {n_pasos} (~{horas_plan:.0f} h, "
                     f"{meses_plan:.1f} meses a {horas_semana:.0f} h/semana, "
                     f"{pasos[-1]['gasto_acum']:.0f} USD) tus vacantes alcanzables pasan de "
-                    f"{pct(alc0)} a {pct(alc1)}.")
+                    f"{pct(alc0)} a {pct(alc1)} y cubres {pct(rol1)} del nucleo del rol "
+                    f"(hoy {pct(rol0)}).")
             else:
                 inf.titular = (
                     f"Rol objetivo: {rol['nombre']}. En {n_pasos} (~{horas_plan:.0f} h) "
-                    f"cubres {pct(final)} de lo que pide el rol (hoy {pct(inicio)}).")
+                    f"cubres {pct(rol1)} de lo que pide el rol (hoy {pct(rol0)}).")
         else:
             inf.titular = (f"Rol objetivo: {rol['nombre']}. No hay nada en el catalogo, "
                            "dentro de tu presupuesto, que mejore tu cobertura.")
@@ -306,28 +365,60 @@ class UltragenteCarrera(Ultragente):
             + ("." if objetivo.medido else
                " — insuficientes; el plan usa el nucleo del rol como referencia."))
 
+        def flecha(a, b):
+            return f"{pct(a)} → {pct(b)}" if a is not None else "—"
+
         if pasos:
             filas = []
             for i, p in enumerate(pasos, 1):
                 mes = p["horas_acum"] / (horas_semana * SEMANAS_POR_MES)
                 ensena = ", ".join(
-                    f"{nombre_fam[f]}" + (f" ({pct(proba[f])})" if proba.get(f) else "")
+                    f"{nombre_fam[f]}"
+                    + (f" [pedida {pct(proba[f])}]" if proba.get(f) else "")
+                    + f" {pct(p['cambios'][f][0])}→{pct(p['cambios'][f][1])}"
                     for f in p["nuevas"])
-                alc = (f"{pct(p['alc_antes'])} → {pct(p['alc_despues'])}"
-                       if p["alc_antes"] is not None else "—")
                 filas.append([i, fase(mes), p["nombre"], p.get("nivel", "entry"), p["tipo"],
                               "gratis" if p["costo"] == 0 else f"{p['costo']:.0f} USD",
                               f"{p['horas']:.0f}", ensena,
-                              f"{pct(p['antes'])} → {pct(p['despues'])}", alc,
+                              flecha(p["mercado_antes"], p["mercado_despues"]),
+                              flecha(p["rol_antes"], p["rol_despues"]),
+                              flecha(p["alc_antes"], p["alc_despues"]),
                               f"mes {mes:.1f}"])
             inf.seccion(
                 "El plan, paso a paso",
-                "Entre parentesis, la probabilidad de que una vacante de tu segmento "
-                "pida esa familia. 'Cobertura' es lo que cubres, de media, de lo que "
-                "pide cada vacante; 'Alcanzables', las vacantes donde cubres al menos "
-                "la mitad.",
-                ["#", "Fase", "Que", "Nivel", "Tipo", "Costo", "Horas", "Te ensena",
-                 "Cobertura", "Alcanzables", "Terminas"], filas)
+                "'Te ensena': cada familia con [la probabilidad de que una vacante "
+                "de tu segmento la pida] y tu dominio antes→despues del paso. Las "
+                "horas de un curso se reparten entre lo que ensena, y una familia "
+                "se llena con ~20 h si es amplia (IA, datos, nube, programar...) o "
+                "~10 h si es acotada: un curso de una hora no te da una familia "
+                "entera. 'Cobertura', lo que cubres de media de cada vacante; "
+                "'Nucleo del rol', lo que cubres de lo que define el puesto; "
+                "'Alcanzables', las vacantes donde cubres al menos la mitad.",
+                ["#", "Fase", "Que", "Nivel", "Tipo", "Costo", "Horas",
+                 "Te ensena (dominio)", "Cobertura", "Nucleo del rol", "Alcanzables",
+                 "Terminas"], filas)
+
+            ya_base = familias_con_base(tienes)
+            declarables = sorted(familias_con_base(dominio_final) - ya_base,
+                                 key=lambda f: -proba.get(f, 0))
+            a_medias = sorted((f for f, v in dominio_final.items()
+                               if 0 < v < 0.5 and f not in ya_base),
+                              key=lambda f: -proba.get(f, 0))
+            faltan_nucleo = [f for f in rol["nucleo"] if dominio_final.get(f, 0) < 0.5]
+            texto = ("**Podras declarar en perfil.py:** "
+                     + (", ".join(f"{nombre_fam[f]} ({pct(dominio_final[f])})"
+                                  for f in declarables) or "nada nuevo") + ".")
+            if a_medias:
+                texto += ("\n\n**Quedan a medias (menos de 50%):** "
+                          + ", ".join(f"{nombre_fam[f]} ({pct(dominio_final[f])})"
+                                      for f in a_medias)
+                          + ". Tocadas, no dominadas: no las declares todavia.")
+            if faltan_nucleo:
+                texto += ("\n\n**Del nucleo del rol aun te faltara:** "
+                          + ", ".join(nombre_fam[f] for f in faltan_nucleo)
+                          + ". El catalogo gratuito no lo cubre en estas horas: es "
+                          "lo que tiene que cubrir el proyecto de portafolio.")
+            inf.seccion("Al terminar el plan", texto)
 
         inf.seccion("Proyecto de portafolio (fase 2)",
                     rol["proyecto"] + f" Calcula unas {HORAS_PROYECTO} horas. Es lo que "
@@ -379,11 +470,19 @@ class UltragenteCarrera(Ultragente):
             "para alguien que empieza.")
         inf.metodo = (
             "Voraz: en cada paso se elige, entre certificaciones dentro de "
-            "presupuesto y cursos gratuitos del catalogo, el que mas sube la "
-            "cobertura media de las vacantes objetivo por hora de estudio (x1,15 si "
-            "deja credencial), respetando requisitos, el nivel (un 'medium' solo "
-            "si ya tienes base en alguna de sus familias) y las horas disponibles "
+            "presupuesto y cursos gratuitos del catalogo, el que mas sube el "
+            "objetivo por hora de estudio (x1,15 si deja credencial). Objetivo = "
+            "cobertura media de las vacantes del rol si hay "
+            f"{MINIMO_VACANTES_ROL}+; si no, {pct(1 - PESO_ROL_SIN_VACANTES)} "
+            f"cobertura del segmento + {pct(PESO_ROL_SIN_VACANTES)} nucleo del rol. "
+            "La cobertura usa el DOMINIO de cada familia (0-1): las horas de un "
+            "curso se reparten entre lo que ensena y una familia se llena con "
+            "~20 h (amplia) o ~10 h (acotada). Se respetan requisitos, el nivel "
+            "(un 'medium' solo si ya tienes base, dominio >= 50%, en alguna de "
+            "sus familias) y las horas disponibles "
             f"(h/semana x {SEMANAS_POR_MES} x meses). Se detiene cuando ningun "
             f"candidato sube la cobertura al menos {pct(GANANCIA_MINIMA, 1)} o tras "
             f"{MAX_PASOS} pasos.")
+        if aviso_tarjetas(corpus):
+            inf.advertencias.append(aviso_tarjetas(corpus))
         return inf
