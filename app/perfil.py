@@ -426,3 +426,22 @@ def nivel_de(competencia: str) -> tuple[str, str]:
         if k in clave or clave in k:
             return v
     return ("ninguno", "no consta en perfil.py ni en el CV; no se inventa")
+
+
+# EJEMPLO. Lo que leen los ULTRAGENTES (`python app/ultra.py carrera`) para
+# armar tu plan de carrera. No es identidad: es cuanto puedes invertir.
+#
+#   presupuesto_usd  lo que podrias pagar en examenes en los proximos meses.
+#                    Con 0 el plan SOLO elige lo gratuito: no es una
+#                    penalizacion, es un filtro.
+#   horas_semana     horas reales de estudio, no las que te gustaria.
+#   meses            horizonte del plan.
+#   rol_objetivo     None = lo elige el ULTRAGENTE de Roles por demanda y
+#                    encaje. O fijalo: "soc", "grc", "pentest", "nube", "iam",
+#                    "ia_seguridad" (ver app/ultragentes/conocimiento.py).
+PLAN_CARRERA = {
+    "presupuesto_usd": 0,
+    "horas_semana": 8,
+    "meses": 12,
+    "rol_objetivo": None,
+}
