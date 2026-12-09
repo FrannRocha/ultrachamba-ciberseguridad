@@ -368,14 +368,32 @@ corras una recolección.
 
 ## 7. Pruebas
 
-Los `app/test_*.py` **son scripts con `main()`, no tests de pytest**: `pytest`
-los recoge como 0 tests y sale con código 5. Se ejecutan directamente:
+Todas de una vez, en unos segundos y sin salir a internet:
+
+```bash
+python app/pruebas.py              # las diez; sale con 1 si alguna falla
+python app/pruebas.py elite serv   # solo las que contienen esos textos
+pytest                             # lo mismo, un test por guion
+```
+
+GitHub las corre solo en cada push y en cada pull request
+(`.github/workflows/pruebas.yml`): Windows y Linux con Python 3.12, y una
+tercera vez **solo con `requirements.txt`**, para que el núcleo nunca dependa
+de Gmail, Drive ni Claude. Corren en limpio, sin tu base ni tu perfil: si algo
+solo funciona porque tu ordenador ya tiene datos, ahí se ve.
+
+Ninguna prueba escribe en tu base: las que la necesitan usan una temporal o
+una copia (`test_formacion` hace el ciclo de inscripción sobre una copia).
+
+Los `app/test_*.py` son guiones, no módulos de pytest (importados ejecutarían
+sus casos al recogerlos); `tests/test_guiones.py` los lanza uno a uno. También
+se pueden correr sueltos:
 
 ```bash
 python app/test_modulos.py     # clasificador de dominio, geo y experiencia
 python app/test_analisis.py    # scoring de extremo a extremo
 python app/test_fantasma.py    # detector de vacantes fantasma (crea la base)
-python app/test_formacion.py   # elegibilidad de cursos (crea la base)
+python app/test_formacion.py   # elegibilidad de cursos y ciclo de inscripcion (copia de la base)
 python app/test_ultragentes.py # estadistica, vocabulario y planificador de los
                                # ULTRAGENTES, con vacantes sinteticas
 python app/test_elite.py       # el ULTRAGENTE del 10%: regla de prueba, escalones,
