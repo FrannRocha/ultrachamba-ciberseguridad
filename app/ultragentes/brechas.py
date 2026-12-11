@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 
-from .base import Ultragente, aviso_tarjetas, corpus_por_defecto, pct
+from .base import Ultragente, aviso_tarjetas, como_dominio, corpus_por_defecto, pct
 from .conocimiento import FAMILIAS
 from .mercado import familias_por_vacante
 from .perfil_ultra import familias_del_perfil
@@ -48,15 +48,25 @@ def metricas(por_vacante: list[set[str]], tienes) -> dict:
             "alcanzables": alc, "p_alcanzables": alc / len(cobs)}
 
 
-def desbloqueos(por_vacante: list[set[str]], tienes: set[str]) -> Counter:
-    """Por familia: cuantas vacantes pasarian a alcanzables si la aprendieras."""
+def por_dominar(pide: set[str], dominio: dict[str, float]) -> list[str]:
+    """Lo que pide la vacante y no dominas: sin declarar o a medias ("basico")."""
+    return sorted(f for f in pide if dominio.get(f, 0.0) < 1 - 1e-9)
+
+
+def desbloqueos(por_vacante: list[set[str]], tienes) -> Counter:
+    """Por familia: cuantas vacantes pasarian a alcanzables si la dominaras.
+
+    `tienes` puede ser un conjunto o un dominio: una familia que tienes a
+    medias tambien desbloquea, si dominarla entera basta.
+    """
+    d = como_dominio(tienes)
     ganancia: Counter = Counter()
     for pide in por_vacante:
-        c = cobertura(pide, tienes)
-        if c is None or c >= UMBRAL_ALCANZABLE:
+        c = cobertura(pide, d)
+        if c is None or c >= UMBRAL_ALCANZABLE - 1e-9:
             continue
-        for fam in pide - tienes:
-            if cobertura(pide, tienes | {fam}) >= UMBRAL_ALCANZABLE:
+        for fam in por_dominar(pide, d):
+            if cobertura(pide, {**d, fam: 1.0}) >= UMBRAL_ALCANZABLE - 1e-9:
                 ganancia[fam] += 1
     return ganancia
 
@@ -71,16 +81,22 @@ class UltragenteBrechas(Ultragente):
         inf = self.informe()
         inf.metodo = (
             "Cobertura de una vacante = familias que pide y declaras / familias que "
-            "pide. Alcanzable si la cobertura es >= 50%. 'Desbloquea' cuenta las "
-            "vacantes por debajo del umbral que lo superarian anadiendo solo esa "
-            "familia a tu perfil.")
+            "pide; una familia en 'basico' cuenta la mitad. Alcanzable si la "
+            "cobertura es >= 50%. 'Desbloquea' cuenta las vacantes por debajo del "
+            "umbral que lo superarian dominando solo esa familia.")
         corpus = corpus_por_defecto(vacantes)
         tienes = familias_del_perfil()
+        d = como_dominio(tienes)
         por_vacante = familias_por_vacante(corpus.vacantes)
-        m = metricas(por_vacante, tienes)
-        gana = desbloqueos(por_vacante, tienes)
+        m = metricas(por_vacante, d)
+        gana = desbloqueos(por_vacante, d)
         nombre_fam = {k: f["nombre"] for k, f in FAMILIAS.items()}
+
+        def con_nivel(f: str) -> str:
+            return nombre_fam[f] + (" (a medias)" if 0 < d.get(f, 0.0) < 1 - 1e-9 else "")
+
         inf.datos = {"metricas": m, "desbloqueos": dict(gana), "tienes": sorted(tienes),
+                     "dominio": {f: d[f] for f in sorted(d)},
                      "n": corpus.n, "segmento": corpus.segmento}
 
         if not m["medibles"]:
@@ -99,7 +115,7 @@ class UltragenteBrechas(Ultragente):
 
         inf.seccion(
             "Lo que ya cubres",
-            ", ".join(nombre_fam[f] for f in sorted(tienes)) if tienes else
+            ", ".join(con_nivel(f) for f in sorted(tienes)) if tienes else
             "Tu perfil no declara ninguna familia reconocible. Rellena COMPETENCIAS "
             "en `app/perfil.py` (con el nivel real, sin inflar).")
 
@@ -107,8 +123,8 @@ class UltragenteBrechas(Ultragente):
             filas = []
             base = m["alcanzables"]
             for fam, n in gana.most_common(10):
-                nuevo = metricas(por_vacante, tienes | {fam})
-                filas.append([nombre_fam[fam], n,
+                nuevo = metricas(por_vacante, {**d, fam: 1.0})
+                filas.append([con_nivel(fam), n,
                               f"{pct(m['p_alcanzables'])} → {pct(nuevo['p_alcanzables'])}",
                               f"{base} → {nuevo['alcanzables']}"])
             inf.seccion(
@@ -119,11 +135,11 @@ class UltragenteBrechas(Ultragente):
                 filas)
             ejemplo = {}
             for v, pide in zip(corpus.vacantes, por_vacante):
-                c = cobertura(pide, tienes)
-                if c is None or c >= UMBRAL_ALCANZABLE:
+                c = cobertura(pide, d)
+                if c is None or c >= UMBRAL_ALCANZABLE - 1e-9:
                     continue
-                for fam in pide - tienes:
-                    if cobertura(pide, tienes | {fam}) >= UMBRAL_ALCANZABLE:
+                for fam in por_dominar(pide, d):
+                    if cobertura(pide, {**d, fam: 1.0}) >= UMBRAL_ALCANZABLE - 1e-9:
                         ejemplo.setdefault(fam, []).append(v)
             fam_top, n_top = gana.most_common(1)[0]
             muestras = ejemplo.get(fam_top, [])[:5]
@@ -146,12 +162,13 @@ class UltragenteBrechas(Ultragente):
 
         faltan = Counter()
         for pide in por_vacante:
-            faltan.update(pide - tienes)
+            faltan.update(por_dominar(pide, d))
         if faltan:
             inf.seccion(
-                "Lo que mas te piden y no declaras",
-                "", ["Familia", "Vacantes que la piden", "Probabilidad"],
-                [[nombre_fam[f], n, pct(n / corpus.n)] for f, n in faltan.most_common(8)])
+                "Lo que mas te piden y no dominas",
+                "Sin declarar, o declarado en 'basico' (a medias).",
+                ["Familia", "Vacantes que la piden", "Probabilidad"],
+                [[con_nivel(f), n, pct(n / corpus.n)] for f, n in faltan.most_common(8)])
 
         if corpus.ampliado:
             inf.advertencias.append(f"Segmento ampliado por falta de datos: {corpus.segmento}.")

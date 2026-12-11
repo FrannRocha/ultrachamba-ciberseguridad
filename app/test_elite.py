@@ -205,8 +205,17 @@ caso("foco: 4 de 5 del nucleo SOC = 80% = escalon 10%",
 caso("foco: 3 de 5 no llega", pr._foco("soc", set(soc["nucleo"][:3]))["escalon"], "90%")
 caso("foco: nucleo entero y medio complemento = 1%",
      pr._foco("soc", set(soc["nucleo"]) | set(soc["complemento"][:2]))["escalon"], "1%")
-caso("foco acepta un dominio a medias (cuenta desde 50%)",
-     pr._foco("soc", {f: 0.6 for f in soc["nucleo"]})["escalon"], "10%")
+# Desde el 11-dic-2026 foco SUMA el dominio: antes una familia contaba entera
+# desde el 50%, y "basico" (0,5) en todo el nucleo daba el 1%.
+caso("foco suma el dominio: 0,6 en todo el nucleo es 60%, no llega",
+     pr._foco("soc", {f: 0.6 for f in soc["nucleo"]})["escalon"], "90%")
+caso("foco: 'basico' en todo el nucleo no es profundidad (era 1%)",
+     pr._foco("soc", {f: 0.5 for f in soc["nucleo"]})["escalon"], "90%")
+_tres_y_dos = {**{f: 1.0 for f in soc["nucleo"][:3]}, **{f: 0.5 for f in soc["nucleo"][3:]}}
+caso("foco: tres enteras y dos en 'basico' = 80% = escalon 10%",
+     pr._foco("soc", _tres_y_dos)["escalon"], "10%")
+caso("foco: lo que tienes a medias sale aparte", pr._foco("soc", _tres_y_dos)["a_medias"],
+     soc["nucleo"][3:])
 
 # Una persona en el 10% de SOC: pruebas en las seis practicas del rol.
 DIEZ_SOC = cuatro + [

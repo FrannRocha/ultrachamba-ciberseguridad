@@ -35,7 +35,7 @@ from . import practicas as pr
 from .base import (Ultragente, aviso_tarjetas, cargar_vacantes, comparar_proporciones,
                    corpus_por_defecto, pct, texto_de_vacante, tiene_descripcion, wilson)
 from .carrera import UltragenteCarrera
-from .conocimiento import FOCO_10, FUENTES_10, PICO_POR_ROL, PRACTICAS_10, ROLES
+from .conocimiento import FAMILIAS, FOCO_10, FUENTES_10, PICO_POR_ROL, PRACTICAS_10, ROLES
 from .perfil_ultra import (certificaciones_obtenidas, familias_del_perfil,
                            ingles_declarado, pruebas_declaradas)
 
@@ -253,9 +253,10 @@ class UltragenteElite(Ultragente):
         for c in orden:
             conf, e = PRACTICAS_10[c], ev[c]
             if c == "foco":
-                total = len(ROLES[rol]["nucleo"])
-                prueba = (f"{total - len(e['faltan'])} de {total} familias del nucleo "
-                          f"(el 10%: {pct(FOCO_10)})")
+                prueba = f"{pct(e['nucleo'])} del nucleo (el 10%: {pct(FOCO_10)})"
+                if e.get("a_medias"):
+                    prueba += ("; a medias: "
+                               + ", ".join(FAMILIAS[f]["nombre"] for f in e["a_medias"]))
             else:
                 prueba = f"{e['n10']} de {e['minimo_10']} en {e['ventana_10']} dias"
                 if e["n1"]:
@@ -474,8 +475,9 @@ class UltragenteElite(Ultragente):
             "minimo de pruebas vigentes de la rubrica (por ejemplo, 4 writeups en un "
             "ano); 1% con una prueba de 1% de los ultimos dos anos y la regularidad "
             "del 10%. Lo que no tiene URL o fecha no cuenta, y lo viejo caduca. "
-            "'Profundidad en un rol' se calcula: nucleo del rol que declaras "
-            f"(10% desde {pct(FOCO_10)}). Por que pruebas y no horas: en las "
+            "'Profundidad en un rol' se calcula: lo que cubres del nucleo del rol, "
+            "cada familia entera si la declaras en 'medio' o mas y la mitad en "
+            f"'basico' (10% desde {pct(FOCO_10)}). Por que pruebas y no horas: en las "
             "profesiones la practica deliberada explica menos del 1% de las "
             "diferencias de rendimiento (Macnamara 2014). Lo que piden los anuncios "
             "se mide con terminos por practica sobre anuncios con descripcion; "

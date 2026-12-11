@@ -424,6 +424,63 @@ inf.seccion("s", columnas=["a"], filas=[["con | barra"]])
 caso("una barra en una celda no rompe la tabla Markdown",
      "con / barra" in inf.a_markdown(), True)
 
+# ---------------------------------------------------------------------------
+# NIVEL: "basico" cuenta la mitad (fallo del 11-dic-2026)
+# Con "basico" en SIEM y en respuesta a incidentes, un perfil real cubria el
+# nucleo SOC entero: 1% en profundidad y un plan de Carrera sin nada que
+# estudiar. Ahora cada competencia cuenta segun su nivel.
+# ---------------------------------------------------------------------------
+import perfil                                                        # noqa: E402
+from ultragentes import perfil_ultra                                 # noqa: E402
+from ultragentes.practicas import _foco                              # noqa: E402
+from ultragentes.roles import medir_roles                            # noqa: E402
+
+_identidad = (perfil.COMPETENCIAS, perfil.CERTIFICACIONES)
+try:
+    perfil.CERTIFICACIONES = {"obtenidas": [], "pendientes": []}
+    perfil.COMPETENCIAS = {
+        "siem": ("basico", ""), "respuesta a incidentes": ("Básico", ""),
+        "linux": ("medio", ""), "edr": ("avanzado", ""), "sql": ("ninguno", ""),
+    }
+    dom = perfil_ultra.familias_del_perfil()
+    caso("'basico' cuenta la mitad; 'medio' o mas, entero; 'ninguno', nada",
+         dom, {"siem": 0.5, "incidentes": 0.5, "sistemas": 1.0, "edr": 1.0})
+    caso("CONTROL: `in` sigue diciendo si la declaras", ("siem" in dom, "datos" in dom),
+         (True, False))
+
+    perfil.COMPETENCIAS = {"siem": ("basico", ""), "wazuh": ("medio", "")}
+    caso("si una familia sale de varias competencias, vale la mayor",
+         perfil_ultra.familias_del_perfil(), {"siem": 1.0})
+
+    perfil.COMPETENCIAS = {"siem": ("intermedio", "")}
+    caso("un nivel fuera de la escala de las bolsas cuenta entero, como antes",
+         perfil_ultra.familias_del_perfil(), {"siem": 1.0})
+
+    perfil.COMPETENCIAS = {"iam": ("basico", "")}
+    perfil.CERTIFICACIONES = {"obtenidas": [("SC-900 (Microsoft)", "ciberseguridad")],
+                              "pendientes": []}
+    caso("una certificacion obtenida cuenta entera aunque declares 'basico'",
+         perfil_ultra.familias_del_perfil().get("iam"), 1.0)
+finally:
+    perfil.COMPETENCIAS, perfil.CERTIFICACIONES = _identidad
+
+a_medias = {"siem": 0.5, "incidentes": 0.5, "redes": 1.0, "sistemas": 1.0, "edr": 1.0}
+caso("foco: dos de cinco en 'basico' = 80% del nucleo SOC = 10%, no 1%",
+     _foco("soc", a_medias)["escalon"], "10%")
+soc_rol = next(r for r in medir_roles([], a_medias) if r["clave"] == "soc")
+caso("roles: el encaje suma el dominio (dos a medias = 80%, era 100%)",
+     cerca(soc_rol["encaje"], 0.8), True)
+caso("roles: lo que tienes a medias sale como falta, marcado",
+     (soc_rol["faltan"], soc_rol["a_medias"]),
+     (["siem", "incidentes"], ["siem", "incidentes"]))
+caso("brechas: dominar algo que tienes a medias tambien desbloquea",
+     dict(desbloqueos([{"siem", "redes"}], {"siem": 0.5})), {"siem": 1, "redes": 1})
+caso("CONTROL: con conjuntos, desbloqueos da lo de siempre",
+     dict(desbloqueos([{"siem", "redes"}], {"siem"})), {})
+filas_certs = evaluar_certs([], {"siem": 0.5}, 0)
+caso("certificaciones: acepta un dominio y lo que tienes a medias queda por dominar",
+     any("siem" in f["nuevas"] for f in filas_certs), True)
+
 
 if __name__ == "__main__":
     print(f"\n{hechos} casos de los ULTRAGENTES")

@@ -23,7 +23,7 @@ from datetime import date, datetime
 
 from nucleo import normalizar, tiene_termino
 
-from .base import familias_con_base
+from .base import como_dominio
 from .conocimiento import (CERTIFICACIONES, CERTS_AVANZADAS, FOCO_1_COMPLEMENTO,
                            FOCO_10, PICO_POR_ROL, PRACTICAS_10, PRACTICAS_COMUNES,
                            ROLES)
@@ -144,13 +144,23 @@ def _vigente(p: Prueba, dias: int, hoy: date) -> bool:
 
 
 def _foco(rol: str, tienes) -> dict:
-    """Profundidad en el rol: cuanto de su nucleo y su complemento declaras."""
+    """Profundidad en el rol: cuanto de su nucleo y su complemento cubres.
+
+    Suma tu DOMINIO de cada familia (0-1), no si la declaras: una familia en
+    "basico" cuenta la mitad (`perfil_ultra.DOMINIO_POR_NIVEL`), igual que en
+    el "Nucleo del rol" de Carrera. Antes una familia contaba entera desde el
+    50%, y "basico" en todo el nucleo daba el 1%.
+    """
     r = ROLES[rol]
-    t = familias_con_base(tienes)
+    d = como_dominio(tienes)
     nucleo = list(r["nucleo"])
     comp = [f for f in r["complemento"] if f not in nucleo]
-    cn = sum(1 for f in nucleo if f in t) / len(nucleo) if nucleo else 0.0
-    cc = sum(1 for f in comp if f in t) / len(comp) if comp else 1.0
+
+    def parte(f: str) -> float:
+        return min(1.0, max(0.0, d.get(f, 0.0)))
+
+    cn = sum(parte(f) for f in nucleo) / len(nucleo) if nucleo else 0.0
+    cc = sum(parte(f) for f in comp) / len(comp) if comp else 1.0
     if cn >= 1 - 1e-9 and cc >= FOCO_1_COMPLEMENTO - 1e-9:
         escalon = "1%"
     elif cn >= FOCO_10 - 1e-9:
@@ -158,7 +168,8 @@ def _foco(rol: str, tienes) -> dict:
     else:
         escalon = "90%"
     return {"escalon": escalon, "nucleo": cn, "complemento": cc,
-            "faltan": [f for f in nucleo if f not in t],
+            "faltan": [f for f in nucleo if parte(f) < 1 - 1e-9],
+            "a_medias": [f for f in nucleo if 0 < parte(f) < 1 - 1e-9],
             "n10": 0, "minimo_10": 0, "n1": 0, "ventana_10": 0,
             "pruebas": [], "sin_valor": [], "caducadas": []}
 

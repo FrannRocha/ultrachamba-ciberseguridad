@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from nucleo import normalizar
+from nucleo import normalizar, sin_acentos
 
 from .base import familias_en
 from .conocimiento import CERTIFICACIONES, FAMILIAS
@@ -39,6 +39,24 @@ def plan_carrera() -> tuple[dict, bool]:
                                    or k == "rol_objetivo"}}, True
 
 
+# Cuanto de una familia te da cada nivel de COMPETENCIAS. "basico" es la
+# mitad: justo el umbral de base (`base.UMBRAL_BASE`), lo que ya puedes
+# declarar pero no dominas. Antes contaba entero, y con "basico" en SIEM y en
+# respuesta a incidentes un perfil real cubria el nucleo SOC completo: 1% en
+# profundidad y un plan de Carrera sin nada que estudiar (11-dic-2026).
+# "medio" o mas cuenta entero, como siempre; un nivel fuera de la escala de
+# las bolsas tambien, como antes de esta regla.
+DOMINIO_POR_NIVEL = {"basico": 0.5, "medio": 1.0, "avanzado": 1.0, "experto": 1.0}
+
+
+def dominio_de_nivel(nivel) -> float:
+    """0 con "ninguno" o vacio; si no, DOMINIO_POR_NIVEL (1 si no esta en la escala)."""
+    n = sin_acentos(str(nivel or "")).strip().lower()
+    if n in ("", "ninguno"):
+        return 0.0
+    return DOMINIO_POR_NIVEL.get(n, 1.0)
+
+
 def competencias_declaradas() -> list[str]:
     try:
         from perfil import COMPETENCIAS
@@ -67,13 +85,39 @@ def certs_que_ya_tienes() -> set[str]:
             if any(tiene_termino(obtenidas, m) for m in c["menciones"])}
 
 
-def familias_del_perfil() -> set[str]:
-    """Las familias que tu perfil ya cubre: competencias declaradas + certificaciones."""
-    texto = normalizar(" | ".join(competencias_declaradas() + certificaciones_obtenidas()))
-    fams = familias_en(texto, FAMILIAS) if texto else set()
+def dominio_declarado() -> dict[str, float]:
+    """Familia -> dominio (0-1) segun el NIVEL con que declaras cada competencia."""
+    try:
+        from perfil import COMPETENCIAS
+    except Exception:
+        return {}
+    dominio: dict[str, float] = {}
+    for clave, valor in COMPETENCIAS.items():
+        d = dominio_de_nivel(valor[0] if isinstance(valor, (tuple, list)) else valor)
+        if d <= 0:
+            continue
+        for f in familias_en(normalizar(clave), FAMILIAS):
+            dominio[f] = max(dominio.get(f, 0.0), d)
+    return dominio
+
+
+def familias_del_perfil() -> dict[str, float]:
+    """Lo que tu perfil cubre de cada familia, de 0 a 1.
+
+    Las competencias cuentan segun su nivel (`DOMINIO_POR_NIVEL`: "basico" es
+    la mitad) y las certificaciones obtenidas, enteras. Si una familia sale de
+    varias, vale la mayor. Solo salen las familias con algo declarado, asi que
+    `f in familias_del_perfil()` sigue diciendo si la declaras, y
+    `base.como_dominio` lo acepta tal cual.
+    """
+    dominio = dominio_declarado()
+    texto = normalizar(" | ".join(certificaciones_obtenidas()))
+    de_certs = set(familias_en(texto, FAMILIAS)) if texto else set()
     for clave in certs_que_ya_tienes():
-        fams.update(CERTIFICACIONES[clave]["cubre"])
-    return fams
+        de_certs.update(CERTIFICACIONES[clave]["cubre"])
+    for f in de_certs:
+        dominio[f] = 1.0
+    return dominio
 
 
 _DOMINIO_DE_MUESTRA = re.compile(r"^https?://([\w-]+\.)*example\.(com|org|net)\b", re.I)

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from nucleo import normalizar, tiene_termino
 
-from .base import Ultragente, corpus_por_defecto, pct, wilson
+from .base import Ultragente, como_dominio, corpus_por_defecto, pct, wilson
 from .conocimiento import FAMILIAS, ROLES
 from .perfil_ultra import familias_del_perfil
 
@@ -27,20 +27,28 @@ def roles_de(titulo: str) -> set[str]:
             if any(tiene_termino(t, p) for p in r["titulos"])}
 
 
-def medir_roles(vacantes: list[dict], tienes: set[str]) -> list[dict]:
+def medir_roles(vacantes: list[dict], tienes) -> list[dict]:
+    """Demanda y encaje de cada rol. `tienes`: conjunto o dominio {familia: 0-1}.
+
+    El encaje suma tu dominio de cada familia del nucleo: una en "basico"
+    cuenta la mitad (`perfil_ultra.DOMINIO_POR_NIVEL`), no entera.
+    """
+    d = como_dominio(tienes)
     n = len(vacantes)
     salida = []
     for clave, r in ROLES.items():
         x = sum(1 for v in vacantes if clave in roles_de(v.get("titulo") or ""))
         p, lo, hi = wilson(x, n) if n else (0.0, 0.0, 1.0)
         nucleo = r["nucleo"]
-        cubiertas = [f for f in nucleo if f in tienes]
-        encaje = len(cubiertas) / len(nucleo) if nucleo else 0.0
-        faltan = [f for f in nucleo if f not in tienes]
+        parte = {f: min(1.0, max(0.0, d.get(f, 0.0))) for f in nucleo}
+        cubiertas = [f for f in nucleo if parte[f] >= 1 - 1e-9]
+        encaje = sum(parte.values()) / len(nucleo) if nucleo else 0.0
+        faltan = [f for f in nucleo if parte[f] < 1 - 1e-9]
+        a_medias = [f for f in nucleo if 0 < parte[f] < 1 - 1e-9]
         # Nota: demanda relativa (contra el rol mas demandado) y encaje.
         salida.append({"clave": clave, "nombre": r["nombre"], "n": x, "p": p,
                        "lo": lo, "hi": hi, "encaje": encaje,
-                       "faltan": faltan, "cubiertas": cubiertas})
+                       "faltan": faltan, "a_medias": a_medias, "cubiertas": cubiertas})
     maximo = max((s["p"] for s in salida), default=0) or 1
     for s in salida:
         demanda_rel = s["p"] / maximo if n else 1.0
@@ -81,13 +89,16 @@ class UltragenteRoles(Ultragente):
             ["Rol", "Vacantes", "Demanda", "IC 95%", "Encaje", "Te falta", "Nota"],
             [[r["nombre"], r["n"], pct(r["p"]), f"{pct(r['lo'])}–{pct(r['hi'])}",
               pct(r["encaje"]),
-              ", ".join(nombre_fam[f] for f in r["faltan"]) or "nada del nucleo",
+              ", ".join(nombre_fam[f] + (" (a medias)" if f in r["a_medias"] else "")
+                        for f in r["faltan"]) or "nada del nucleo",
               r["nota"]] for r in roles])
 
         if mejor["faltan"]:
             inf.recomendaciones.append(
                 f"Para {mejor['nombre']} te falta: "
-                + ", ".join(nombre_fam[f] for f in mejor["faltan"])
+                + ", ".join(nombre_fam[f] + (" (la tienes a medias)"
+                                             if f in mejor["a_medias"] else "")
+                            for f in mejor["faltan"])
                 + ". El ULTRAGENTE de Carrera ordena como cerrarlo.")
         inf.recomendaciones.append(
             "Proyecto de portafolio para ese rol: " + ROLES[mejor["clave"]]["proyecto"])
@@ -111,6 +122,6 @@ class UltragenteRoles(Ultragente):
         inf.metodo = (
             "Un anuncio cuenta para un rol si su TITULO contiene alguno de los "
             "patrones del rol (`conocimiento.ROLES`); puede contar para varios. "
-            "Encaje = familias del nucleo del rol que tu perfil declara / familias "
-            "del nucleo.")
+            "Encaje = lo que cubres del nucleo del rol: cada familia que declaras "
+            "cuenta entera, y la mitad si es 'basico'.")
         return inf

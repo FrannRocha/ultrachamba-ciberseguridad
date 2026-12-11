@@ -18,8 +18,8 @@ from collections import Counter
 from itertools import combinations
 
 from .base import (Corpus, Ultragente, aviso_tarjetas, comparar_proporciones,
-                   corpus_por_defecto, familias_en, particion_temporal, pct,
-                   texto_de_vacante, wilson)
+                   como_dominio, corpus_por_defecto, familias_en, particion_temporal,
+                   pct, texto_de_vacante, wilson)
 from .conocimiento import FAMILIAS
 from .perfil_ultra import familias_del_perfil
 
@@ -92,6 +92,13 @@ FLECHA = {"sube": "sube", "baja": "baja", "estable": "estable",
           "sin historia": "—"}
 
 
+def _lo_tienes(dominio: float) -> str:
+    """'si' entera, 'a medias' en 'basico', 'no' sin declarar."""
+    if dominio >= 1 - 1e-9:
+        return "si"
+    return "a medias" if dominio > 0 else "no"
+
+
 class UltragenteMercado(Ultragente):
     clave = "mercado"
     nombre = "ULTRAGENTE de Mercado"
@@ -112,8 +119,10 @@ class UltragenteMercado(Ultragente):
         corpus = corpus_por_defecto(vacantes)
         d = demanda(corpus)
         tienes = familias_del_perfil()
+        dom = como_dominio(tienes)
         inf.datos = {k: v for k, v in d.items() if k != "por_vacante"}
         inf.datos["tienes"] = sorted(tienes)
+        inf.datos["dominio"] = {f: dom[f] for f in sorted(dom)}
 
         if d["n"] == 0:
             inf.titular = ("La base no tiene vacantes de ciberseguridad o IA de los "
@@ -141,7 +150,7 @@ class UltragenteMercado(Ultragente):
             filas.append([f["nombre"], f["n"], pct(f["p"]),
                           f"{pct(f['lo'])}–{pct(f['hi'])}",
                           FLECHA[f["tendencia"]],
-                          "si" if f["clave"] in tienes else "no"])
+                          _lo_tienes(dom.get(f["clave"], 0.0))])
         inf.seccion(
             "Probabilidad de que una vacante de tu segmento lo pida",
             f"Segmento: **{d['segmento']}**. Una fila por familia de habilidades; "

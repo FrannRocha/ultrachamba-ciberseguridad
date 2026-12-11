@@ -395,7 +395,11 @@ class UltragenteCarrera(Ultragente):
         corpus = corpus_por_defecto(todas)                 # habilidades: con descripcion
         titulos = corpus_por_defecto(todas, solo_descritas=False)   # roles: todas
         tienes = familias_del_perfil()
+        dom0 = como_dominio(tienes)
         nombre_fam = {k: f["nombre"] for k, f in FAMILIAS.items()}
+
+        def con_nivel(f: str) -> str:
+            return nombre_fam[f] + (" (a medias)" if 0 < dom0.get(f, 0.0) < 1 - 1e-9 else "")
 
         # 1. El rol objetivo (por titulo: valen tambien las tarjetas)
         roles = medir_roles(titulos.vacantes, tienes)
@@ -490,7 +494,7 @@ class UltragenteCarrera(Ultragente):
             + ("(lo fijaste en perfil.py)" if elegido_por_perfil else
                "(elegido por el ULTRAGENTE de Roles: demanda x encaje)")
             + f".\n\n**Ya cubres:** "
-            + (", ".join(nombre_fam[f] for f in sorted(tienes)) or "nada declarado")
+            + (", ".join(con_nivel(f) for f in sorted(tienes)) or "nada declarado")
             + f".\n\n**Medido sobre:** {sobre}"
             + ("." if objetivo.medido else
                " — insuficientes; el plan usa el nucleo del rol como referencia."))
@@ -535,6 +539,13 @@ class UltragenteCarrera(Ultragente):
                                if 0 < v < 0.5 and f not in ya_base),
                               key=lambda f: -proba.get(f, 0))
             faltan_nucleo = [f for f in rol["nucleo"] if dominio_final.get(f, 0) < 0.5]
+            # Lo que declaras en "basico" (a medias) y el plan lleva a entero, y
+            # lo del nucleo que, aun asi, se queda a medias.
+            subes = sorted((f for f in ya_base if dom0.get(f, 0.0) < 1 - 1e-9
+                            and dominio_final.get(f, 0.0) >= 1 - 1e-9),
+                           key=lambda f: -proba.get(f, 0))
+            medias_nucleo = [f for f in rol["nucleo"]
+                             if 0.5 <= dominio_final.get(f, 0.0) < 1 - 1e-9]
             texto = ("**Podras declarar en perfil.py:** "
                      + (", ".join(f"{nombre_fam[f]} ({pct(dominio_final[f])})"
                                   for f in declarables) or "nada nuevo") + ".")
@@ -543,6 +554,13 @@ class UltragenteCarrera(Ultragente):
                           + ", ".join(f"{nombre_fam[f]} ({pct(dominio_final[f])})"
                                       for f in a_medias)
                           + ". Tocadas, no dominadas: no las declares todavia.")
+            if subes:
+                texto += ("\n\n**Podras subir de 'basico' a 'medio':** "
+                          + ", ".join(nombre_fam[f] for f in subes) + ".")
+            if medias_nucleo:
+                texto += ("\n\n**Del nucleo del rol seguira a medias:** "
+                          + ", ".join(f"{nombre_fam[f]} ({pct(dominio_final[f])})"
+                                      for f in medias_nucleo) + ".")
             if faltan_nucleo:
                 texto += ("\n\n**Del nucleo del rol aun te faltara:** "
                           + ", ".join(nombre_fam[f] for f in faltan_nucleo) + ".")
@@ -662,7 +680,8 @@ class UltragenteCarrera(Ultragente):
             "cobertura media de las vacantes del rol si hay "
             f"{MINIMO_VACANTES_ROL}+; si no, {pct(1 - PESO_ROL_SIN_VACANTES)} "
             f"cobertura del segmento + {pct(PESO_ROL_SIN_VACANTES)} nucleo del rol. "
-            "La cobertura usa el DOMINIO de cada familia (0-1): las horas de un "
+            "La cobertura usa el DOMINIO de cada familia (0-1): lo que declaras "
+            "en 'basico' entra con 0,5 y en 'medio' o mas con 1; las horas de un "
             "curso se reparten entre lo que ensena y una familia se llena con "
             "~20 h (amplia) o ~10 h (acotada). Se respetan requisitos, el nivel "
             "(un 'medium' solo si ya tienes base, dominio >= 50%, en alguna de "

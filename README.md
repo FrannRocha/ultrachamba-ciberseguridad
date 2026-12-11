@@ -284,7 +284,8 @@ ese Python solos.
   dejes en `None` **no se inventa**: el sistema para y te lo pregunta.
 - `LOGROS`, `CERTIFICACIONES`, `COMPETENCIAS`: solo lo que puedas sostener en
   una entrevista. Los ULTRAGENTES miden tu cobertura con esto: lo que no
-  declares, no lo cuentan.
+  declares, no lo cuentan. Y miran el nivel: «básico» cuenta la mitad de una
+  familia; «medio» o más, entera.
 - `PLAN_CARRERA`: presupuesto en USD, horas de estudio por semana, horizonte
   en meses, rol objetivo (o `None` para que lo elija el ULTRAGENTE de Roles) y
   `meta` (`"promedio"`, `"10%"` o `"1%"`: contra quién te mides).

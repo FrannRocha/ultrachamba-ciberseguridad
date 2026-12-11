@@ -41,25 +41,30 @@ def alcance_economico(cert: dict, presupuesto: float) -> str:
     return "en tu presupuesto" if costo <= presupuesto else "fuera de presupuesto"
 
 
-def evaluar(vacantes: list[dict], tienes: set[str], presupuesto: float,
+def evaluar(vacantes: list[dict], tienes, presupuesto: float,
             ya: set[str] | None = None) -> list[dict]:
-    """Una fila por certificacion, con todo lo que pesa en la decision."""
+    """Una fila por certificacion, con todo lo que pesa en la decision.
+
+    `tienes`: conjunto o dominio {familia: 0-1} (lo de "basico" vale la mitad).
+    """
     ya = ya or set()
+    dominio = como_dominio(tienes)
     por_vacante = familias_por_vacante(vacantes)
     textos = [texto_de_vacante(v) for v in vacantes]
-    base = metricas(por_vacante, tienes)
+    base = metricas(por_vacante, dominio)
     n = len(vacantes)
     salida = []
     for clave, c in CERTIFICACIONES.items():
         if clave in ya:
             continue
-        nuevas = set(c["cubre"]) - tienes
+        # Lo que te ensena y aun no dominas: sin declarar o a medias.
+        nuevas = {f for f in c["cubre"] if dominio.get(f, 0.0) < 1 - 1e-9}
         horas = c.get("horas") or 20
         # El temario cuenta con las horas que de verdad le dedica a cada
         # familia (ver `conocimiento.horas_para_dominar`), no entero por
         # nombrarlo: una cert de 10 h sobre tres familias no las domina.
         ap = aporte(c["cubre"], horas)
-        despues = metricas(por_vacante, sumar_dominio(como_dominio(tienes), ap))
+        despues = metricas(por_vacante, sumar_dominio(dominio, ap))
         x = menciones(textos, c) if n else 0
         p, lo, hi = wilson(x, n) if n else (0.0, 0.0, 1.0)
         d_alc = despues["p_alcanzables"] - base["p_alcanzables"]
@@ -69,7 +74,7 @@ def evaluar(vacantes: list[dict], tienes: set[str], presupuesto: float,
         else:
             # Sin vacantes que medir: cuantas familias nuevas ensena. Peor que
             # medir, mejor que nada, y el informe lo advierte.
-            puntos = 10 * sum(ap.get(f, 0) for f in nuevas)
+            puntos = 10 * sum(min(ap.get(f, 0), 1 - dominio.get(f, 0.0)) for f in nuevas)
         salida.append({
             "clave": clave, "nombre": c["nombre"], "emisor": c["emisor"],
             "nivel": c["nivel"], "costo_usd": c.get("costo_usd"),
