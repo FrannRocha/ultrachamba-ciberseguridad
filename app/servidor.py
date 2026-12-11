@@ -378,6 +378,12 @@ def _estado_agente() -> dict:
 
 
 class Manejador(BaseHTTPRequestHandler):
+    # Un cliente que manda las cabeceras y se calla dejaba al servidor (que
+    # atiende de una en una) esperando para siempre, y el panel entero se
+    # quedaba sin responder. Con esto, a los 30 s de silencio se suelta esa
+    # conexion. Es tiempo SIN DATOS en el socket, no lo que tarda una ruta.
+    timeout = 30
+
     # Los unicos origenes externos que pueden hablar con el panel. Chrome
     # bloquea toda peticion de una web HTTPS hacia 127.0.0.1 (proteccion de
     # red privada) salvo que el servidor local lo autorice, y hay que
@@ -707,12 +713,30 @@ class Manejador(BaseHTTPRequestHandler):
         except Exception as e:
             return self._responder({"error": f"{type(e).__name__}: {e}"}, 500)
 
+    def _descartar_cuerpo(self) -> None:
+        """Lee y tira el cuerpo de una peticion que se va a rechazar.
+
+        Si el servidor responde y cierra sin leerlo, el sistema corta la
+        conexion (RST) y el cliente puede perder la respuesta: en vez de un 403
+        claro ve "conexion reiniciada" o "tuberia rota". Lo destapo la CI de
+        Windows el 9-dic-2026, y en Linux se reproduce con cuerpos grandes.
+        Solo se lee hasta MAX_CUERPO; si el cliente se calla, se responde igual.
+        """
+        try:
+            largo = int(self.headers.get("Content-Length") or 0)
+            if 0 < largo <= MAX_CUERPO:
+                self.rfile.read(largo)
+        except (ValueError, OSError):
+            pass
+
     def do_POST(self):  # noqa: N802
         u = urlparse(self.path)
         params = parse_qs(u.query)
         if rechazo := self._rechazo(u.path):
+            self._descartar_cuerpo()
             return self._responder({"error": rechazo[1]}, rechazo[0])
         if not self._autorizado(u, params):
+            self._descartar_cuerpo()
             return self._responder({"error": "token invalido"}, 403)
         # Un Content-Length roto tumbaba la peticion sin respuesta, y uno enorme
         # dejaba al servidor (que atiende de una en una) esperando bytes que no

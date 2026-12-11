@@ -198,6 +198,32 @@ codigo, datos = post("/api/aplicar", "[1, 2]", extra=MISMA)
 caso("JSON que no es un objeto", (codigo, isinstance(datos, dict)), (400, True))
 caso("JSON roto", post("/api/aplicar", "{no es json", extra=MISMA)[0], 400)
 
+# El rechazo se tiene que LEER. Antes el servidor respondia sin leer el cuerpo y
+# cerraba: el sistema cortaba la conexion y el cliente veia "tuberia rota" en
+# vez del 403 (la CI de Windows lo destapo el 9-dic-2026; aqui, con un cuerpo
+# grande, fallaba 1 de cada 10).
+grandes = [post("/api/aprobar", "x" * 990_000, tipo="text/plain", origen=MALA,
+                extra=AJENA_FETCH)[0] for _ in range(10)]
+caso("10 rechazos con cuerpo grande: los 10 llegan como 403, ninguno cortado",
+     grandes, [403] * 10)
+
+# Un cliente que manda cabeceras y se calla no puede dejar sin panel al resto:
+# el servidor atiende de una en una. Con 1 s de espera para no alargar la prueba.
+import socket                                                        # noqa: E402
+
+caso("el servidor no espera para siempre a un cliente callado (timeout de 1 a 60 s)",
+     0 < (servidor.Manejador.timeout or 0) <= 60, True)
+servidor.Manejador.timeout = 1
+mudo = socket.create_connection(("127.0.0.1", PUERTO))
+try:
+    mudo.sendall(b"POST /api/aplicar HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                 b"Content-Type: application/json\r\nContent-Length: 100\r\n\r\n")
+    caso("un cliente que se calla a medio cuerpo no deja sin panel a los demas",
+         pedir("GET", "/api/facetas", None, MISMA)[0], 200)
+finally:
+    mudo.close()
+    servidor.Manejador.timeout = 30
+
 print("\nEn la red (con token): la cerradura es el token, no el Host")
 servidor.TOKEN_ACCESO = "llave-de-prueba"
 try:
