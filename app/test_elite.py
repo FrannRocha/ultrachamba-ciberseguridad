@@ -50,6 +50,25 @@ from ultragentes.elite import (UltragenteElite, como_vas, con_el_nivel,  # noqa:
                                fotos, lo_que_piden)
 from ultragentes.perfil_ultra import _es_ejemplo                     # noqa: E402
 
+# La identidad de la PLANTILLA, no la tuya. El agente del 10% y Carrera no
+# leen solo las `pruebas=` que se les pasan: suman las certificaciones
+# obtenidas de perfil.py, miden el rol con sus COMPETENCIAS, leen el ingles de
+# CANDIDATO y, sin `pruebas=`, tambien PRACTICAS. Estos casos se escribieron
+# contra la plantilla, que es con la que corre GitHub. Con un perfil relleno de
+# verdad, tus certificaciones contaban como pruebas y tus competencias cubrian
+# el rol: cuatro casos fallaban en tu ordenador y `python app/pruebas.py` decia
+# que algo estaba roto sin estarlo. Cada guion corre en su propio proceso
+# (`pruebas.correr`), asi que esto no toca tu perfil fuera de aqui.
+perfil.COMPETENCIAS = {
+    "ciberseguridad": ("medio", ""), "iso 27001": ("basico", ""),
+    "grc": ("basico", ""), "powershell": ("basico", ""),
+    "python": ("basico", ""), "ingles": ("medio", ""),
+    "sql": ("ninguno", ""), "sap": ("ninguno", ""),
+}
+perfil.CERTIFICACIONES = {"obtenidas": [], "pendientes": []}
+perfil.PRACTICAS = []
+perfil.CANDIDATO["ingles"] = "B2 / intermedio"
+
 fallos: list[str] = []
 hechos = 0
 
@@ -388,7 +407,10 @@ caso("CONTROL: si cambiaste de rol, no se compara el ritmo",
 # ---------------------------------------------------------------------------
 plan_original = dict(perfil.PLAN_CARRERA)
 try:
-    perfil.PLAN_CARRERA.update({"rol_objetivo": "soc", "horas_semana": 8, "meta": "10%"})
+    # El plan entero, no solo lo que cambia: tu presupuesto o tu horizonte
+    # tambien moverian el plan de Carrera.
+    perfil.PLAN_CARRERA.update({"presupuesto_usd": 0, "meses": 12, "rol_objetivo": "soc",
+                                "horas_semana": 8, "meta": "10%"})
     vacs = entrada + arriba
     car10 = UltragenteCarrera().ejecutar(vacantes=vacs, pruebas=[])
     caso("Carrera con meta 10%: 2 de 8 h a habitos, 6 al estudio",
