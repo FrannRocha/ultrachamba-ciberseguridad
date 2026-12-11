@@ -72,6 +72,35 @@ CHROMES = [
     os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
 ]
 
+# Lo mismo en Linux (Linux Mint incluido): primero el comando en el PATH, que
+# es como lo deja el .deb de Google (`google-chrome`) o el Chromium que Mint
+# empaqueta (`chromium`); despues el Chrome de Flatpak, que es el que instala
+# el Gestor de software de Mint y que no queda en el PATH. Se prefiere Chrome a
+# Chromium por la misma razon que en Windows: la sesion suele estar en Chrome.
+CHROMES_LINUX = ["google-chrome", "google-chrome-stable", "chromium",
+                 "chromium-browser"]
+CHROMES_FLATPAK = [
+    "/var/lib/flatpak/exports/bin/com.google.Chrome",
+    "~/.local/share/flatpak/exports/bin/com.google.Chrome",
+    "/var/lib/flatpak/exports/bin/org.chromium.Chromium",
+    "~/.local/share/flatpak/exports/bin/org.chromium.Chromium",
+]
+
+
+def buscar_chrome(windows: bool = os.name == "nt") -> str | None:
+    """La ruta del Chrome (o Chromium) de esta maquina, o None si no hay."""
+    import shutil
+    if windows:
+        return next((r for r in CHROMES if r and Path(r).is_file()), None)
+    for nombre in CHROMES_LINUX:
+        if ruta := shutil.which(nombre):
+            return ruta
+    for ruta in CHROMES_FLATPAK:
+        ruta = os.path.expanduser(ruta)
+        if os.access(ruta, os.X_OK) and Path(ruta).is_file():
+            return ruta
+    return None
+
 
 def abrir_en_chrome(url: str) -> str:
     """Abre la URL en Chrome. Devuelve como lo consiguio, o el error.
@@ -79,16 +108,26 @@ def abrir_en_chrome(url: str) -> str:
     Se prefiere Chrome explicitamente --y no el navegador por defecto-- porque
     la sesion del usuario (OCC, LinkedIn, Gmail) esta EN Chrome. Abrir la
     misma URL en otro navegador da una pantalla de inicio de sesion, que es
-    justo el gesto que este sistema existe para ahorrar.
+    justo el gesto que este sistema existe para ahorrar. Si no hay Chrome
+    (en Linux Mint el navegador de serie es Firefox), se cae al navegador por
+    defecto: si tu sesion vive ahi, es justo lo que quieres.
     """
-    for ruta in CHROMES:
-        if ruta and Path(ruta).exists():
-            try:
+    ruta = buscar_chrome()
+    if ruta:
+        try:
+            if os.name == "nt":
                 subprocess.Popen([ruta, url],
                                  creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
-                return "chrome"
-            except OSError as ex:
-                return f"error al lanzar Chrome: {ex}"
+            else:
+                # Sesion propia y sin salida: Chrome sigue abierto aunque se
+                # cierre la terminal del agente, y sus mensajes no la ensucian.
+                subprocess.Popen([ruta, url], start_new_session=True,
+                                 stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+            return "chrome"
+        except OSError as ex:
+            return f"error al lanzar Chrome: {ex}"
     import webbrowser
     return "navegador por defecto" if webbrowser.open(url) else "no se pudo abrir"
 

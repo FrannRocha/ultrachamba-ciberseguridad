@@ -558,6 +558,15 @@ def ranking(bolsa: str | None = None, limite: int = 15,
     return salida[:limite]
 
 
+def via_de(url: str | None) -> str:
+    """La via de una postulacion por portal segun su URL: 'portal-occ',
+    'portal-indeed', 'portal-computrabajo', o 'portal' si la bolsa no tiene un
+    acuse conocido. `confirmar` busca el acuse de CADA bolsa solo para las
+    suyas; las de 'portal' a secas se cotejan con todas."""
+    bolsa = next((n for n, b in BOLSAS.items() if b["dominio"] in (url or "")), None)
+    return BOLSAS[bolsa]["via"] if bolsa else "portal"
+
+
 def paquete(vacante: dict) -> dict:
     """Todo lo necesario para rellenar el formulario, y lo que falta.
 
@@ -575,7 +584,7 @@ def paquete(vacante: dict) -> dict:
         "vacante": {k: vacante.get(k) for k in
                     ("id", "titulo", "empresa", "url", "ubicacion", "score", "modalidad")},
         "bolsa": bolsa,
-        "via": BOLSAS[bolsa]["via"] if bolsa else "portal",
+        "via": via_de(url),
         "cv": str(pdfs[0]) if pdfs else None,
         "respuestas": {k: v for k, v in POSTULACION.items() if v is not None},
         "faltan": huecos_de_postulacion(),
@@ -613,14 +622,29 @@ def confirmar() -> list[dict]:
     s = gmail._servicio()
     confirmadas = []
 
+    # Dos fallos que dejaban las postulaciones del Plan de hoy esperando el
+    # acuse PARA SIEMPRE (encontrados el 9-dic-2026, ver test_cola.py):
+    #   - el panel las guardaba con via 'portal' a secas y aqui solo se
+    #     buscaban 'portal-occ', 'portal-indeed'...;
+    #   - se cotejaba el ASUNTO con el texto del acuse, y en las del panel el
+    #     asunto es el de la carta ("Postulacion a Analista SOC..."), no la
+    #     empresa. La empresa sale ahora de la vacante; el asunto queda de
+    #     respaldo, que es lo que `registrar` de aqui guarda.
+    # Y cada bolsa confirma solo las suyas: un acuse de Indeed que nombra a
+    # Accenture no confirma la postulacion a Accenture hecha en OCC.
     with conexion() as con:
         pendientes = [dict(r) for r in con.execute(
-            "SELECT id, asunto, notas, via, vacante_id FROM candidaturas "
-            "WHERE estado='pendiente-acuse' AND via LIKE 'portal-%'")]
+            "SELECT c.id, c.asunto, c.notas, c.via, c.vacante_id, "
+            "       COALESCE(NULLIF(TRIM(v.empresa), ''), c.asunto) AS empresa "
+            "FROM candidaturas c LEFT JOIN vacantes v ON v.id = c.vacante_id "
+            "WHERE c.estado='pendiente-acuse' AND c.via LIKE 'portal%'")]
         if not pendientes:
             return []
 
         for nombre, b in BOLSAS.items():
+            suyas = [c for c in pendientes if c["via"] in (b["via"], "portal")]
+            if not suyas:
+                continue
             r = s.users().messages().list(
                 userId="me", q=f'{b["acuse"]} newer_than:30d', maxResults=40).execute()
             for m in r.get("messages", []):
@@ -629,8 +653,8 @@ def confirmar() -> list[dict]:
                     metadataHeaders=["Subject", "From"]).execute()
                 texto = _normalizar(seg._cabeceras(d).get("subject", "") + " " +
                                     (d.get("snippet") or ""))
-                for c in pendientes:
-                    empresa = _normalizar(c["asunto"])
+                for c in suyas:
+                    empresa = _normalizar(c["empresa"])
                     # El acuse nombra la empresa o el puesto; con la empresa
                     # basta y es lo que menos varia entre plantillas.
                     if empresa and len(empresa) > 3 and empresa in texto:
@@ -641,9 +665,10 @@ def confirmar() -> list[dict]:
                             (fecha, d["threadId"], ahora_iso(), c["id"]))
                         con.execute("UPDATE vacantes SET aplicada=1 WHERE id=?",
                                     (c.get("vacante_id"),)) if c.get("vacante_id") else None
-                        confirmadas.append({"id": c["id"], "empresa": c["asunto"],
+                        confirmadas.append({"id": c["id"], "empresa": c["empresa"],
                                             "bolsa": nombre, "fecha": fecha})
                         pendientes.remove(c)
+                        suyas.remove(c)
                         break
     return confirmadas
 

@@ -196,6 +196,12 @@ caso("CONTROL: formacion gratuita de fabricante sobrevive",
      es_ruido("Free Training & On-demand Labs")[0], False)
 caso("CONTROL: 'Becas Nacionales' sobrevive",
      es_ruido("Becas Nacionales")[0], False)
+caso("un encabezado con puntuacion en el borde sigue siendo encabezado",
+     es_ruido("Cursos »")[0], True)
+caso("CONTROL: un patron de navegacion no se caza dentro de otra palabra",
+     es_ruido("Catalog introduction")[0], False)
+caso("CONTROL: 'Becas para Mujeres en STEM' sobrevive (encabezado + mas texto)",
+     es_ruido("Becas para Mujeres en STEM")[0], False)
 
 # ---------------------------------------------------------------------------
 # FECHAS DE CIERRE: una fecha suelta no es un plazo
@@ -224,7 +230,7 @@ caso("una inscrita si cuenta", "inscrita" in ESTADOS_CUENTAN, True)
 
 
 # ---------------------------------------------------------------------------
-# EL CICLO COMPLETO, contra la base de verdad.
+# EL CICLO COMPLETO, contra una copia de la base de verdad.
 #
 # Se hace con un curso ficticio que se borra al terminar, y no con uno real,
 # por una razon que no es de estilo: marcar "inscrita" una inscripcion que
@@ -233,6 +239,35 @@ caso("una inscrita si cuenta", "inscrita" in ESTADOS_CUENTAN, True)
 # es un test.
 # ---------------------------------------------------------------------------
 def probar_ciclo() -> None:
+    # Sobre una COPIA de la base de verdad, no sobre la base. El curso ficticio
+    # y el `finally` de abajo ya la dejaban limpia... salvo que el proceso
+    # muriera a medias (una ventana cerrada, un corte de luz): entonces la
+    # inscripcion "inscrita" de prueba se quedaba contando en tu metrica. La
+    # copia tiene el mismo esquema y los mismos datos, y se tira al terminar.
+    # Sin base (la CI de GitHub, un clon nuevo) se crea una vacia.
+    import shutil
+    import sqlite3
+    import tempfile
+
+    import almacen
+    real = almacen.BD
+    copia = Path(tempfile.mkdtemp()) / "copia_formacion.db"
+    if real.exists():
+        origen, destino = sqlite3.connect(real), sqlite3.connect(copia)
+        try:
+            origen.backup(destino)       # copia coherente aunque el panel escriba
+        finally:
+            origen.close()
+            destino.close()              # en Windows, abierta no se podria borrar
+    almacen.BD = copia
+    try:
+        _ciclo()
+    finally:
+        almacen.BD = real
+        shutil.rmtree(copia.parent, ignore_errors=True)
+
+
+def _ciclo() -> None:
     from almacen import conexion
     from formacion import (aprobar, cifras, marcar_enviada, pendientes,
                            preparar, rechazar)

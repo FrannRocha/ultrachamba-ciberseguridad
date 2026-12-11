@@ -412,6 +412,13 @@ def registrar(elemento: dict, asunto: str = "", cuerpo: str = "") -> str:
     ident = _id(elemento.get("id") or "", elemento.get("empresa_id") or "",
                 date.today().isoformat())
     ahora = ahora_iso()
+    via = elemento.get("via")
+    if via == "portal":
+        # En la base va la bolsa concreta ('portal-occ'...): es lo que
+        # `postular.confirmar` necesita para buscar SU acuse. En la cola sigue
+        # siendo 'portal', que es lo que deciden la carta y la etiqueta.
+        import postular
+        via = postular.via_de(elemento.get("url"))
     with conexion() as con:
         con.execute("""
             INSERT INTO candidaturas (id, vacante_id, empresa_id, contacto_id, via,
@@ -420,7 +427,7 @@ def registrar(elemento: dict, asunto: str = "", cuerpo: str = "") -> str:
             ON CONFLICT(id) DO UPDATE SET asunto=excluded.asunto,
                 cuerpo=excluded.cuerpo, actualizada=excluded.actualizada""",
             (ident, elemento.get("id"), elemento.get("empresa_id"),
-             (elemento.get("contacto") or {}).get("id"), elemento.get("via"),
+             (elemento.get("contacto") or {}).get("id"), via,
              asunto, cuerpo, ahora, ahora))
     return ident
 
@@ -444,10 +451,15 @@ def situacion() -> dict:
     """El estado real de la busqueda. Es la cifra que importa, no cuantas
     vacantes hay en el panel.
 
-    `enviadas` cuenta los intentos; `confirmadas` solo los que tienen prueba
-    --un acuse de la bolsa o una respuesta humana--. La diferencia entre las
-    dos es lo que el sistema CREE haber hecho menos lo que puede demostrar, y
-    conviene mirarla: el 24-ago-2026 valia 4 sobre 4 intentos por portal.
+    `enviadas` cuenta solo lo que salio con prueba: un correo enviado, o una
+    postulacion por portal cuyo acuse de la bolsa ya llego a tu correo
+    (`postular.confirmar` la asciende de 'pendiente-acuse' a 'enviada').
+    `sin_confirmar` es lo que el sistema CREE haber hecho y aun no puede
+    demostrar: pulsaste Enviar en el portal y el acuse no ha llegado. Va
+    aparte, y el panel lo ensena junto al marcador, porque el 24-ago-2026
+    valia 4 sobre 4 intentos por portal y los cuatro habian fallado sin avisar.
+    (`confirmadas` se conserva por compatibilidad: con la lista blanca de
+    SQL_CUENTA, que no incluye 'pendiente-acuse', es igual a `enviadas`.)
     """
     with conexion() as con:
         f = con.execute("""
@@ -487,7 +499,9 @@ if __name__ == "__main__":
     s = situacion()
     print(f"SITUACION: {s['enviadas'] or 0} candidaturas enviadas, "
           f"{s['con_respuesta'] or 0} con respuesta"
-          + (f" ({s['tasa_respuesta']}%)" if s["tasa_respuesta"] is not None else ""))
+          + (f" ({s['tasa_respuesta']}%)" if s["tasa_respuesta"] is not None else "")
+          + (f"; {s['sin_confirmar']} esperando el acuse de la bolsa"
+             if s.get("sin_confirmar") else ""))
     print()
     print("=" * 70)
     print(f"TU COLA DE HOY — {date.today().isoformat()}")

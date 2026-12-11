@@ -3,6 +3,7 @@ Orquestador de ULTRA CHAMBA.
 
 Ejecuta el flujo completo:
   recolectar -> deduplicar -> analizar -> filtrar -> verificar -> guardar
+Guarda en la base SQLite (lo que leen el panel y los ULTRAGENTES) y en JSON.
 
 Uso:
     python pipeline.py            # corrida completa
@@ -64,9 +65,14 @@ def ejecutar(rapido: bool = False) -> dict:
 
     # --- 4. Filtrado --------------------------------------------------------
     log("\n[4/5] FILTRADO")
+    # Mismo filtro que `excavadora.py`, nivel incluido: un puesto senior o
+    # de direccion no es "menos alcanzable", es inalcanzable. Sin esta
+    # condicion, este flujo guardaba 13 vacantes de nivel 'excluido' que el
+    # otro descartaba (medido el 9-dic-2026).
     relevantes = [
         v for v in analizadas
         if v["score"] >= UMBRAL_MINIMO and v["elegible_mx"] and v["area"] != "fuera"
+        and v["nivel"] != "excluido"
     ]
 
     # Zona gris: remotas con sede en el extranjero que NO declaran ninguna
@@ -118,6 +124,17 @@ def ejecutar(rapido: bool = False) -> dict:
     cerradas = [v for v in relevantes if v["verificacion"]["estado"] == "cerrada"]
 
     # --- Guardado -----------------------------------------------------------
+    # En la BASE, ademas de en JSON. Hasta el 9-dic-2026 este flujo solo
+    # escribia JSON: el README lo presentaba como "recoleccion + analisis",
+    # pero el panel, la cola y los ULTRAGENTES leen SQLite, asi que quien
+    # corria `python app/pipeline.py` se quedaba con el panel en cero. Se
+    # guarda igual que en `excavadora.py`: con su corrida, para que el
+    # historial de avistamientos (y el detector de fantasmas) sigan validos.
+    import almacen
+    corrida = almacen.abrir_corrida(f"pipeline {'rapido' if rapido else 'completo'}")
+    res_bd = almacen.guardar(vivas, corrida)
+    log(f" base: guardadas {res_bd['guardadas']}, nuevas {res_bd['nuevas']}")
+
     guardar_json("vacantes.json", vivas)
     guardar_json("vacantes_cerradas.json", cerradas)
 
@@ -145,6 +162,7 @@ def ejecutar(rapido: bool = False) -> dict:
         "vivas": len(vivas),
         "cerradas": len(cerradas),
         "por_veredicto": dict(por_veredicto),
+        "corrida": corrida, "nuevas": res_bd["nuevas"],
         "por_verificacion": conteo_verif,
         "por_area": dict(Counter(v["area"] for v in vivas)),
         "por_nivel": dict(Counter(v["nivel"] for v in vivas)),

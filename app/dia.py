@@ -31,7 +31,8 @@ Asi que el reparto real queda:
     esta rutina    todo lo de arriba, sola, cada dia
     El usuario      mantener la sesion viva y aprobar. Dos gestos.
 
-Pensado para lanzarse desde el Programador de tareas de Windows. Escribe un
+Pensado para lanzarse desde el Programador de tareas de Windows o desde cron
+en Linux (`ciclo-diario.bat` / `ciclo-diario.sh`). Escribe un
 resumen en `datos/dia.log` y termina con codigo 0 aunque una parte falle: que
 una fuente se caiga no puede impedir que el resto del dia ocurra.
 """
@@ -112,8 +113,15 @@ def enriquecer_http() -> str:
     """
     import enriquecer
     r = enriquecer.computrabajo(80)
+    # LinkedIn: solo las que entraron sin descripcion porque su limitador
+    # salto a mitad de la recoleccion. Ver `enriquecer.linkedin`.
+    li = enriquecer.linkedin(60)
     return (f"{r['escritas']} fichas de computrabajo leidas"
-            + (f", {r['cerradas']} cerradas" if r["cerradas"] else ""))
+            + (f", {r['descripciones']} con descripcion completa"
+               if r.get("descripciones") else "")
+            + (f", {r['cerradas']} cerradas" if r["cerradas"] else "")
+            + (f"; linkedin: {li['descripciones']} descripciones recuperadas"
+               if li.get("descripciones") else ""))
 
 
 def buscar_bolsas() -> str:
@@ -211,6 +219,18 @@ def sacar_aprobadas() -> str:
     return ", ".join(f"{h.get('id','')[:8]}:{h.get('estado')}" for h in hechas)
 
 
+def cargar_formacion() -> str:
+    """Mete en la base el catalogo de cursos comprobado a mano.
+
+    Sin red y en milisegundos. Va en el ciclo porque, si no, el catalogo de
+    `datos_cursos.py` solo existia en el codigo: ningun paso lo cargaba y el
+    carril de formacion arrancaba vacio en cada instalacion nueva.
+    """
+    import cursos
+    r = cursos.cargar_catalogo()
+    return f"{r['catalogo']} cursos del catalogo, {r['elegibles']} elegibles"
+
+
 def preparar_cola() -> str:
     import cola
     elegidas = cola.elegir()
@@ -253,6 +273,7 @@ def ejecutar(rapido: bool = False) -> list[dict]:
         ("tramites", revisar_tramites),
         ("acuses", confirmar_acuses),
         ("aprobadas", sacar_aprobadas),
+        ("formacion", cargar_formacion),
         ("cola", preparar_cola),
         ("regenerar", regenerar),
         ("salud", revisar_salud),

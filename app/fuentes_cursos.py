@@ -57,7 +57,7 @@ except (AttributeError, ValueError):
     pass
 
 from almacen import conexion              # noqa: E402
-from nucleo import ahora_iso, normalizar  # noqa: E402
+from nucleo import ahora_iso, normalizar, tiene_termino  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # LAS SEMILLAS
@@ -285,14 +285,22 @@ RUIDO = [
     # Material comercial
     "product demo", "free product demo", "solicitar demo", "contactar a ventas",
     "digital credentials",
-    # Encabezados de seccion. Solo caen por IGUALDAD EXACTA --la regla de abajo
-    # lo garantiza-- asi que "Free Training & On-demand Labs" y "Becas
-    # Nacionales" sobreviven, y estan en el test para probarlo. Entraron al
-    # bajar el minimo de longitud de 12 a 6 caracteres, que es lo que recupero
-    # "IT Support"; el intercambio se midio: dos etiquetas por una pista real.
+]
+
+# Encabezados de seccion. Viven en su propia lista porque SOLO caen por
+# IGUALDAD EXACTA: "Free Training & On-demand Labs" y "Becas Nacionales" tienen
+# que sobrevivir, y estan en el test para probarlo. Entraron al bajar el minimo
+# de longitud de 12 a 6 caracteres, que es lo que recupero "IT Support"; el
+# intercambio se midio: dos etiquetas por una pista real.
+#
+# Antes estaban mezclados en RUIDO, y la regla de "casi entero" de RUIDO
+# (patron que ocupa todo el texto salvo 12 caracteres) tiraba "Becas
+# Nacionales" por llevar "becas" dentro: el comentario prometia igualdad
+# exacta y el codigo no la daba. Lo cazo el propio test (9-dic-2026).
+ENCABEZADOS = {
     "cursos", "curso", "training", "courses", "convocatorias", "becas",
     "programas", "certificaciones", "capacitacion",
-]
+}
 
 # Un enlace cuyo texto es una direccion de correo no es un curso. Salio
 # literal en la primera corrida: "innovationcampus@udem.edu.mx".
@@ -308,12 +316,19 @@ def es_ruido(titulo: str) -> tuple[bool, str]:
     limpio = (titulo or "").strip()
     if ES_CORREO.match(limpio):
         return True, "es una direccion de correo, no un curso"
-    n = normalizar(limpio)
+    n = " ".join(normalizar(limpio).split())
+    # "Cursos »" o "Becas:" siguen siendo el encabezado: se quita la
+    # puntuacion de los bordes antes de comparar, nunca la de dentro.
+    pelado = re.sub(r"^\W+|\W+$", "", n)
+    if pelado in ENCABEZADOS:
+        return True, f"encabezado de seccion, no una convocatoria ('{pelado}')"
     for patron in RUIDO:
         # Se exige que el patron sea el texto ENTERO o casi: "training center"
         # dentro de "Fortinet Training Center Program de becas" no deberia
         # descartar. Con `==` o con el patron ocupando la mayor parte, si.
-        if n == patron or (patron in n and len(patron) >= len(n) - 12):
+        # Y como palabra entera: "log in" no puede cazarse dentro de
+        # "catalog introduction".
+        if n == patron or (tiene_termino(n, patron) and len(patron) >= len(n) - 12):
             return True, f"navegacion del sitio, no una convocatoria ('{patron}')"
     # NO hay regla de "titulo demasiado corto". Se escribio, se probo el
     # 4-sep-2026 y tiro "Cybersecurity" -- el enlace al Google Cybersecurity

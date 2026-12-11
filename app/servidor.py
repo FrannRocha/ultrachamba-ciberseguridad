@@ -48,6 +48,24 @@ TOKEN_ACCESO = ""      # lo pone el arranque cuando se usa --host
 # y las acciones piden token SIEMPRE.
 SIN_TOKEN = ("/movil", "/movil.html")
 
+# OTRAS WEBS. En local no hay token: el servidor confia en que solo le habla
+# quien esta dentro del ordenador. Pero el navegador del usuario esta dentro,
+# y con el cualquier web que tenga abierta. Comprobado el 9-dic-2026 con
+# peticiones reales (test_servidor.py):
+#   - CSRF: una web mandaba `POST /api/aprobar` como `text/plain` (sin
+#     peticion previa) y se ejecutaba. La exigencia de JSON de `interpretar`,
+#     la ruta que gasta dinero, se saltaba con `text/plain; x=application/json`:
+#     el navegador solo mira el tipo antes del `;` y aqui se buscaba el texto
+#     en toda la cabecera.
+#   - DNS rebinding: una web que hace resolver SU dominio a 127.0.0.1 pasa a
+#     ser "mismo origen" y puede LEER /api/movil o /api/empresas, con correos
+#     y contactos. Lo que no puede cambiar es la cabecera Host: lleva su
+#     dominio.
+# `Manejador._rechazo` lo cierra sin tocar el panel, la vista movil ni el
+# buzon de fichas de OCC.
+HOSTS_LOCALES = ("127.0.0.1", "localhost", "[::1]")
+MAX_CUERPO = 1_000_000   # bytes; la tanda mas grande (50 fichas) son ~10 KB
+
 # Municipios del área metropolitana: define "sin mudanza".
 AMM = ("monterrey", "nuevo le", "apodaca", "san pedro", "guadalupe",
        "santa catarina", "escobedo", "garcia", "san nicol")
@@ -360,6 +378,12 @@ def _estado_agente() -> dict:
 
 
 class Manejador(BaseHTTPRequestHandler):
+    # Un cliente que manda las cabeceras y se calla dejaba al servidor (que
+    # atiende de una en una) esperando para siempre, y el panel entero se
+    # quedaba sin responder. Con esto, a los 30 s de silencio se suelta esa
+    # conexion. Es tiempo SIN DATOS en el socket, no lo que tarda una ruta.
+    timeout = 30
+
     # Los unicos origenes externos que pueden hablar con el panel. Chrome
     # bloquea toda peticion de una web HTTPS hacia 127.0.0.1 (proteccion de
     # red privada) salvo que el servidor local lo autorice, y hay que
@@ -447,9 +471,54 @@ class Manejador(BaseHTTPRequestHandler):
         dado = params.get("t", [""])[0] or self.headers.get("X-Token", "")
         return dado == TOKEN_ACCESO
 
+    def _rechazo(self, ruta: str) -> tuple[int, str] | None:
+        """Las cerraduras frente a otras webs (ver OTRAS WEBS arriba). None = pasa.
+
+        1. Host: en local solo se atiende a los nombres de esta maquina (DNS
+           rebinding). Con token no aplica: ahi se entra por la IP de la red o
+           por Tailscale, y la cerradura es el token.
+        2. Fetch Metadata: `Sec-Fetch-Site` lo pone el navegador y la pagina no
+           puede falsearlo. Otra web no puede pedir datos ni disparar acciones;
+           solo navegar hasta el panel. El buzon de fichas (RUTAS_CORS) atiende
+           a sus tres bolsas.
+        3. Solo en POST: el Origin tiene que ser el del propio panel (o una de
+           las bolsas, en el buzon), y fuera del buzon el cuerpo tiene que ser
+           JSON DE VERDAD (el tipo antes del `;`). Una web ajena no puede
+           mandar JSON sin una peticion previa, y `do_OPTIONS` la rechaza. Esta
+           cubre ademas a los navegadores sin Sec-Fetch (anteriores a 2023).
+        Sin Origin ni Sec-Fetch no hay pagina detras (curl, Python, pruebas).
+        """
+        h = self.headers
+        host = (h.get("Host") or "").strip().lower()
+        if not TOKEN_ACCESO and host:
+            nombre = (host.split("]")[0] + "]" if host.startswith("[")
+                      else host.rsplit(":", 1)[0])
+            if nombre not in HOSTS_LOCALES:
+                return 403, "host no permitido (solo 127.0.0.1 o localhost)"
+        sitio = h.get("Sec-Fetch-Site")
+        if sitio not in (None, "same-origin", "none") and ruta not in self.RUTAS_CORS:
+            # Un enlace de otra web a la PAGINA es legitimo; a /api/, no.
+            navega = (self.command == "GET" and h.get("Sec-Fetch-Mode") == "navigate"
+                      and h.get("Sec-Fetch-Dest", "document") == "document"
+                      and not ruta.startswith("/api/"))
+            if not navega:
+                return 403, "peticion de otra web"
+        if self.command == "POST":
+            origen = h.get("Origin")
+            propio = (f"http://{host}", f"https://{host}")
+            if origen is not None and origen.lower() not in propio and not (
+                    ruta in self.RUTAS_CORS and origen in self.ORIGENES):
+                return 403, "origen no permitido"
+            tipo = (h.get("Content-Type") or "").split(";")[0].strip().lower()
+            if ruta not in self.RUTAS_CORS and tipo != "application/json":
+                return 415, "se espera Content-Type: application/json"
+        return None
+
     def do_GET(self):  # noqa: N802
         u = urlparse(self.path)
         params = parse_qs(u.query)
+        if rechazo := self._rechazo(u.path):
+            return self._responder({"error": rechazo[1]}, rechazo[0])
         if not self._autorizado(u, params):
             return self._responder({"error": "token invalido"}, 403)
         try:
@@ -586,7 +655,8 @@ class Manejador(BaseHTTPRequestHandler):
                     "cursos": mod_cursos.consultar(
                         area=params.get("area", [None])[0],
                         solo_gratis=params.get("solo_gratis", ["0"])[0] == "1",
-                        solo_abiertos=params.get("solo_abiertos", ["0"])[0] == "1"),
+                        solo_abiertos=params.get("solo_abiertos", ["0"])[0] == "1",
+                        nivel=params.get("nivel", [None])[0] or None),
                     "resumen": mod_cursos.resumen(),
                 })
             if u.path == "/api/formacion":
@@ -609,23 +679,89 @@ class Manejador(BaseHTTPRequestHandler):
                     "pendientes": formacion.pendientes(),
                     "en_marcha": formacion.en_marcha(),
                 })
+            if u.path == "/api/ultragentes/interpretacion":
+                # Estado de la lectura de Claude: la ultima guardada, si hay
+                # una en curso, si esta configurado, y si los datos cambiaron
+                # desde entonces (huella de los informes de ahora).
+                from ultragentes import interprete
+                ultima = interprete.ultima()
+                actual = interprete.huella(interprete.informes_de_hoy())
+                return self._responder({
+                    "configuracion": interprete.configuracion(),
+                    "trabajo": interprete.estado(),
+                    "ultima": ultima,
+                    "markdown": interprete.a_markdown(ultima) if ultima else "",
+                    "datos_cambiaron": bool(ultima) and ultima.get("huella") != actual,
+                })
+            if u.path == "/api/ultragentes":
+                # Los agentes ultra especializados: cada uno contesta una
+                # pregunta de carrera midiendo la base. Ver `ultragentes/`.
+                import ultragentes
+                return self._responder({"ultragentes": ultragentes.listar()})
+            if m := re.match(r"^/api/ultragentes/(\w+)$", u.path):
+                import ultragentes
+                if m.group(1) not in ultragentes.REGISTRO:
+                    return self._responder(
+                        {"error": f"no existe el ULTRAGENTE {m.group(1)}",
+                         "hay": list(ultragentes.REGISTRO)}, 404)
+                inf = ultragentes.ejecutar(m.group(1))
+                return self._responder({"informe": inf.a_dict(),
+                                        "markdown": inf.a_markdown()})
             if m := re.match(r"^/api/vacante/([\w]+)$", u.path):
                 return self._responder(detalle(m.group(1)))
             return self._responder({"error": "no encontrado"}, 404)
         except Exception as e:
             return self._responder({"error": f"{type(e).__name__}: {e}"}, 500)
 
+    def _descartar_cuerpo(self) -> None:
+        """Lee y tira el cuerpo de una peticion que se va a rechazar.
+
+        Si el servidor responde y cierra sin leerlo, el sistema corta la
+        conexion (RST) y el cliente puede perder la respuesta: en vez de un 403
+        claro ve "conexion reiniciada" o "tuberia rota". Lo destapo la CI de
+        Windows el 9-dic-2026, y en Linux se reproduce con cuerpos grandes.
+        Solo se lee hasta MAX_CUERPO; si el cliente se calla, se responde igual.
+        """
+        try:
+            largo = int(self.headers.get("Content-Length") or 0)
+            if 0 < largo <= MAX_CUERPO:
+                self.rfile.read(largo)
+        except (ValueError, OSError):
+            pass
+
     def do_POST(self):  # noqa: N802
         u = urlparse(self.path)
         params = parse_qs(u.query)
+        if rechazo := self._rechazo(u.path):
+            self._descartar_cuerpo()
+            return self._responder({"error": rechazo[1]}, rechazo[0])
         if not self._autorizado(u, params):
+            self._descartar_cuerpo()
             return self._responder({"error": "token invalido"}, 403)
-        largo = int(self.headers.get("Content-Length", 0))
+        # Un Content-Length roto tumbaba la peticion sin respuesta, y uno enorme
+        # dejaba al servidor (que atiende de una en una) esperando bytes que no
+        # iban a llegar. Un cuerpo que no es un objeto JSON reventaba en
+        # `cuerpo.get` y la conexion se cortaba sin decir por que.
+        try:
+            largo = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self._responder({"error": "Content-Length invalido"}, 400)
+        if largo < 0:
+            return self._responder({"error": "Content-Length invalido"}, 400)
+        if largo > MAX_CUERPO:
+            return self._responder({"error": f"cuerpo de mas de {MAX_CUERPO} bytes"}, 413)
         try:
             cuerpo = json.loads(self.rfile.read(largo) or b"{}")
-        except Exception:
-            cuerpo = {}
+        except ValueError:
+            return self._responder({"error": "el cuerpo no es JSON"}, 400)
+        if not isinstance(cuerpo, dict):
+            return self._responder({"error": "se espera un objeto JSON"}, 400)
+        try:
+            return self._post(u, cuerpo)
+        except Exception as e:
+            return self._responder({"error": f"{type(e).__name__}: {e}"}, 500)
 
+    def _post(self, u, cuerpo: dict):
         # Los tres gestos del modo movil. Aprobar NO envia: deja la
         # candidatura en 'aprobada' y el agente de casa la saca. Asi el toque
         # en el telefono responde al instante aunque Gmail tarde o el
@@ -670,6 +806,19 @@ class Manejador(BaseHTTPRequestHandler):
             escritas = vc.guardar_detalle(datos) if datos else 0
             return self._responder({"recibidas": len(datos), "escritas": escritas})
 
+        if u.path == "/api/ultragentes/interpretar":
+            # Esta ruta GASTA DINERO (llama a la API de Claude). La cuidan las
+            # cerraduras de `_rechazo`, como a todas: JSON de verdad y el
+            # Origin del propio panel. La comprobacion que tenia antes aqui
+            # buscaba "application/json" en toda la cabecera y se saltaba con
+            # `text/plain; x=application/json`.
+            from ultragentes import interprete
+            if not interprete.configuracion()["paquete"]:
+                return self._responder({"error": "Falta el cliente de Anthropic: "
+                                        "pip install -r requirements-opcional.txt",
+                                        "codigo": "sin_paquete"}, 503)
+            return self._responder(interprete.iniciar(str(cuerpo.get("pregunta") or "")[:1000]),
+                                   202)
         if u.path == "/api/borrador":
             # Deja el correo escrito en el Gmail del usuario. El sistema NO
             # envia: crea el borrador y el pulsa Enviar. Es la diferencia

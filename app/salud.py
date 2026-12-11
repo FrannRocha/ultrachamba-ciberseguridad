@@ -121,7 +121,7 @@ def revisar() -> dict:
 
             _uno(con, "candidatura-sin-ancla",
                  "SELECT COUNT(*) FROM candidaturas WHERE estado = 'enviada' "
-                 "AND via NOT LIKE 'portal-%' AND hilo_gmail IS NULL "
+                 "AND via NOT LIKE 'portal%' AND hilo_gmail IS NULL "
                  "AND enviada IS NOT NULL AND julianday('now') - julianday(enviada) > 2",
                  0,
                  "correos enviados hace mas de 2 dias que el seguimiento no logro anclar"),

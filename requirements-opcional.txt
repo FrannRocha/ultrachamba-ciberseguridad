@@ -1,5 +1,5 @@
 # =============================================================================
-#  ULTRA CHAMBA — ciberseguridad · dependencias OPCIONALES (Gmail y Drive)
+#  ULTRA CHAMBA — ciberseguridad · dependencias OPCIONALES (Gmail, Drive, Claude)
 #
 #  NO hacen falta para recolectar, clasificar, verificar ni usar el panel. El
 #  nucleo funciona entero sin ellas, y por eso viven aparte de
@@ -37,3 +37,18 @@ google-api-python-client==2.200.0
 # `google-auth-httplib2` NO se fija aqui a proposito: entra sola como
 # dependencia de google-api-python-client (se resolvio la 0.4.2). Fijarla por
 # nuestra cuenta solo serviria para pelearnos con esa resolucion mas adelante.
+
+
+# --- Claude: la interpretacion de los ULTRAGENTES -----------------------------
+# Lo usa app/ultragentes/interprete.py (`python app/ultra.py interpretar` y el
+# boton "Interpretar con Claude" del panel). Sin este paquete el resto de los
+# ULTRAGENTES funciona igual: miden sin salir a internet.
+#
+# Credencial (no va en ningun archivo del proyecto):
+#     ant auth login                 (inicio de sesion en el navegador), o
+#     ANTHROPIC_API_KEY=...          (variable de entorno, clave de la consola)
+#
+# Trae `httpx2` (no `httpx`): no choca con el httpx==0.28.1 del nucleo.
+# Probado: instalado con Python 3.13 en Linux el 9-dic-2026, `pip check` sin
+# conflictos con requirements.txt.
+anthropic==2.18.0
