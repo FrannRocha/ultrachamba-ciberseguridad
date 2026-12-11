@@ -3,11 +3,14 @@
 # perfil, sin tus credenciales). Si algo solo funciona porque tu ordenador ya
 # tiene datos, aqui se ve.
 #
-# Tres combinaciones:
+# Combinaciones:
 #   - Windows + Python 3.12 con las dependencias opcionales: como en tu PC.
 #   - Linux con las opcionales: el mismo codigo en otro sistema.
 #   - Linux SOLO con requirements.txt: el nucleo no puede depender de Gmail,
 #     Drive ni Claude, y esta es la que lo comprueba.
+#   - Linux Mint 21.3 y 22.2 (imagenes oficiales linuxmintd), con el Python
+#     que trae cada uno (3.10 y 3.12) e instalado como dice el README: apt,
+#     .venv y pip. Ahi se prueban tambien los atajos .sh de verdad.
 #
 # No usa secretos ni sale a internet en las pruebas (test_indeed sin
 # INDEED_API_KEY dice "NO EJECUTADO" y sale con 0).
@@ -64,3 +67,38 @@ jobs:
 
       - name: Pruebas
         run: python app/pruebas.py
+
+  linux-mint:
+    name: Linux Mint ${{ matrix.mint }}
+    runs-on: ubuntu-latest
+    container: linuxmintd/mint${{ matrix.mint }}-amd64
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mint: ["21.3", "22.2"]
+    env:
+      PYTHONUTF8: "1"
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Lo que el README pide instalar con apt
+        run: |
+          apt-get update
+          apt-get install -y python3-venv python3-pip git
+
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Entorno virtual y dependencias
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt -r requirements-opcional.txt
+          .venv/bin/python -m pip check
+
+      - name: Compila todo app/
+        run: .venv/bin/python -m compileall -q app
+
+      - name: Pruebas
+        run: .venv/bin/python app/pruebas.py

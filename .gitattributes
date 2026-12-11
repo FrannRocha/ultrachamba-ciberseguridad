@@ -2,3 +2,7 @@
 # sea la configuración de Git de quien contribuya. En la carpeta de trabajo
 # cada archivo conserva el final de línea que ya tenía.
 * text=auto
+
+# Los guiones de Linux SIEMPRE con LF, tambien si se clona en Windows: con CRLF
+# bash falla con "$'\r': command not found" al primer renglon.
+*.sh text eol=lf

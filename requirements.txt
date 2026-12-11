@@ -1,11 +1,13 @@
 # =============================================================================
 #  ULTRA CHAMBA — ciberseguridad · dependencias
 #
-#  Probado con Python 3.12.3 en Windows, sobre un `.venv` propio de esta
-#  carpeta. Las versiones son las que se instalaron y se ejercitaron aqui:
-#  no estan copiadas de otro proyecto.
+#  Probado con Python 3.12.3 en Windows, y en Linux Mint 21.3 (Python 3.10)
+#  y 22.2 (3.12), sobre un `.venv` propio de esta carpeta. Las versiones son
+#  las que se instalaron y se ejercitaron aqui: no estan copiadas de otro
+#  proyecto.
 #
-#      python -m venv .venv
+#      sudo apt install python3-venv python3-pip   (solo Linux Mint / Ubuntu)
+#      python3 -m venv .venv                          (en Windows: python)
 #      .venv\Scripts\activate          (Windows)
 #      source .venv/bin/activate       (Linux / macOS)
 #      pip install -r requirements.txt

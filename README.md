@@ -211,10 +211,10 @@ meta `"10%"`).
 
 **Imprescindibles**
 
-- **Python 3.12** (probado en 3.12.3).
-- **Windows 10 u 11** (es donde se probó). El núcleo es Python estándar y
-  *debería* funcionar en Linux y macOS, pero **no se ha probado ahí**, y allí
-  te quedas sin los `.bat` y sin la apertura automática de Chrome.
+- **Python 3.10 o más nuevo** (probado en 3.10, 3.12, 3.13 y 3.14).
+- **Windows 10 u 11, o Linux.** Probado en **Linux Mint 21.3 y 22.2** con el
+  Python que traen (3.10 y 3.12) y en la versión de desarrollo de Mint 23
+  (Python 3.14). Instalación en Mint: §4. macOS no se ha probado.
 - Un navegador para abrir el panel.
 - Conexión a internet para recolectar (peticiones GET a fuentes públicas).
 
@@ -222,7 +222,7 @@ meta `"10%"`).
 
 | Qué | Para qué | Si falta |
 |---|---|---|
-| **Google Chrome** | `app/agente_local.py` lo abre para ejecutar lo que apruebas, y el flujo de fichas de OCC usa una pestaña tuya | Busca Chrome en tres rutas típicas de Windows; si no lo encuentra, usa tu navegador por defecto |
+| **Google Chrome** | `app/agente_local.py` lo abre para ejecutar lo que apruebas, y el flujo de fichas de OCC usa una pestaña tuya | En Windows lo busca en tres rutas típicas; en Linux, `google-chrome`, `chromium` o el Flatpak del Gestor de software. Si no lo encuentra, usa tu navegador por defecto (en Linux Mint, Firefox) |
 | **Cuenta de Google propia + credenciales OAuth** | Borradores en tu Gmail, seguimiento de respuestas, copia a tu Drive | Esos módulos avisan y no hacen nada; el resto sigue igual |
 | **`requirements-opcional.txt`** | Las librerías de Google que necesitan Gmail y Drive | Sin instalarlas, esos módulos fallan con `ImportError` al usarlos |
 | **Clave de la API de Indeed** | Activa esa fuente (`INDEED_API_KEY`) | La fuente se desactiva sola y lo dice por el log |
@@ -255,6 +255,26 @@ pip install -r requirements-opcional.txt
 ```
 
 No hace falta crear `app/datos/`: el código la crea sola al arrancar.
+
+### Linux Mint (21.3 y 22.x)
+
+Mint trae Python 3, pero no el módulo para crear entornos virtuales, y desde
+Mint 22 `pip` se niega a instalar fuera de uno (*externally-managed-environment*).
+Desde la carpeta del proyecto:
+
+```bash
+sudo apt install python3-venv python3-pip
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+pip install -r requirements-opcional.txt   # solo si usarás Gmail, Drive o Claude
+python app/pruebas.py                       # todo "ok" = tu Mint está listo
+```
+
+En Mint el comando `python` solo existe dentro del `.venv`: con él activado
+(`source .venv/bin/activate`), todos los comandos de este README valen tal
+cual; sin activarlo, usa `.venv/bin/python`. Los atajos `.sh` (§6) ya eligen
+ese Python solos.
 
 ## 5. Configuración
 
@@ -333,7 +353,17 @@ En Windows hay dos atajos: `ciclo-diario.bat` (el ciclo del día) y
 `agente-en-casa.bat` (panel en red + agente que ejecuta lo aprobado). Los dos
 prefieren el Python del `.venv` del proyecto y, si no existe, caen al del PATH.
 
-> **`agente-en-casa.bat` saca el panel a la red.** Úsalo solo en una **red de
+En Linux (Mint incluido) son `./ciclo-diario.sh` y `./agente-en-casa.sh`, y
+hacen lo mismo. `agente-en-casa.sh` corre el panel y el agente en una sola
+terminal: **Ctrl+C cierra los dos**, y si uno se cae apaga el otro y lo dice.
+Opcionales, en el entorno: `ULTRACHAMBA_TOKEN` (token fijo, para que el enlace
+del teléfono no cambie en cada arranque), `ULTRACHAMBA_PUERTO` y
+`ULTRACHAMBA_PYTHON`. Por ejemplo:
+`ULTRACHAMBA_TOKEN=una-clave-larga ./agente-en-casa.sh`.
+Arráncalo desde tu sesión de escritorio, no desde cron: para abrir Chrome
+necesita tu pantalla.
+
+> **`agente-en-casa.bat` (y `.sh`) saca el panel a la red.** Úsalo solo en una **red de
 > confianza** o detrás de una **VPN privada** — `app/servidor.py` sugiere
 > Tailscale, para que solo lleguen tus dispositivos. **Nunca en una wifi
 > pública.** El token es obligatorio al salir a la red y el servidor lo imprime
@@ -363,9 +393,10 @@ que no se puede romper.
 
 ### Este proyecto no programa nada por su cuenta
 
-No registra tareas en el Programador de tareas de Windows, no se añade al inicio
-de sesión y no deja nada corriendo en segundo plano: los `.bat` se ejecutan sólo
-cuando tú los lanzas. Si quieres que el ciclo diario corra solo, regístralo tú:
+No registra tareas en el Programador de tareas de Windows ni en cron, no se
+añade al inicio de sesión y no deja nada corriendo en segundo plano: los `.bat`
+y los `.sh` se ejecutan sólo cuando tú los lanzas. Si quieres que el ciclo
+diario corra solo, regístralo tú. En Windows:
 
 ```bat
 schtasks /create /tn "ULTRA CHAMBA - ciclo diario" ^
@@ -375,6 +406,18 @@ schtasks /create /tn "ULTRA CHAMBA - ciclo diario" ^
 
 `/rl LIMITED` es deliberado: privilegios normales, sin UAC. Para quitarla:
 `schtasks /delete /tn "ULTRA CHAMBA - ciclo diario" /f`.
+
+En Linux Mint, con cron (`crontab -e` y añade esta línea; las comillas
+aguantan espacios en la ruta):
+
+```bash
+0 7 * * * "/ruta/a/tu/copia/ciclo-diario.sh" >> "/ruta/a/tu/copia/app/datos/cron.log" 2>&1
+```
+
+Con tu usuario, sin `sudo`. Cron no avisa de nada: lo que imprima el ciclo
+queda en ese `cron.log`, y el resumen en `app/datos/dia.log`. Si a las 7 el
+equipo suele estar apagado, cron se salta ese día. Para quitarla, borra la
+línea con `crontab -e`.
 
 Antes de programarlo, ten claro lo que implica: una tarea así **sale a internet
 a recolectar y escribe en `app/datos/` sin que tú estés delante**, y si además
@@ -389,14 +432,15 @@ corras una recolección.
 Todas de una vez, en unos segundos y sin salir a internet:
 
 ```bash
-python app/pruebas.py              # las once; sale con 1 si alguna falla
+python app/pruebas.py              # las doce; sale con 1 si alguna falla
 python app/pruebas.py elite serv   # solo las que contienen esos textos
 pytest                             # lo mismo, un test por guion
 ```
 
 GitHub las corre solo en cada push y en cada pull request
-(`.github/workflows/pruebas.yml`): Windows y Linux con Python 3.12, y una
-tercera vez **solo con `requirements.txt`**, para que el núcleo nunca dependa
+(`.github/workflows/pruebas.yml`): Windows y Linux con Python 3.12, Linux
+Mint 21.3 y 22.2 con su propio Python (instalado como dice §4), y otra vez
+**solo con `requirements.txt`**, para que el núcleo nunca dependa
 de Gmail, Drive ni Claude. Corren en limpio, sin tu base ni tu perfil: si algo
 solo funciona porque tu ordenador ya tiene datos, ahí se ve.
 
